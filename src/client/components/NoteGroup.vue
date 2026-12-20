@@ -6,7 +6,9 @@ import { computed, ref } from 'vue'
 import { formatCents, noteBreakdown } from '../utils'
 import { NOTE_IMAGES, NOTE_VALUES_CENTS } from '../notes'
 
-const props = defineProps<{ cents: number }>()
+// `static`: sem botão de expandir (dentro do cartão selecionável da
+// semana, onde o toque marca/desmarca a seleção).
+const props = defineProps<{ cents: number; static?: boolean }>()
 const expanded = ref(false)
 const breakdown = computed(() => noteBreakdown(props.cents, NOTE_VALUES_CENTS))
 const flat = computed(() =>
@@ -18,7 +20,26 @@ const extra = computed(() => breakdown.value.totalNotes - shown.value.length)
 
 <template>
   <div v-if="breakdown.totalNotes > 0">
+    <span v-if="static" class="flex items-center py-0.5" aria-hidden="true">
+      <span class="flex -space-x-2.5">
+        <img
+          v-for="(value, index) in shown"
+          :key="index"
+          :src="NOTE_IMAGES[value]"
+          alt=""
+          loading="lazy"
+          class="h-5 w-9 shrink-0 rounded-[3px] object-cover ring-2 ring-[var(--surface)]"
+        />
+      </span>
+      <span
+        v-if="extra > 0"
+        class="-ml-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-white ring-2 ring-[var(--surface)]"
+      >
+        +{{ extra }}
+      </span>
+    </span>
     <button
+      v-else
       type="button"
       :aria-expanded="expanded"
       :aria-label="`Composição em cédulas de ${formatCents(cents)}: ${breakdown.totalNotes} ${breakdown.totalNotes === 1 ? 'nota' : 'notas'}.`"

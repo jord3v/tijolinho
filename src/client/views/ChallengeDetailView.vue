@@ -5,6 +5,9 @@
 // caixinhas em grade de notas com ocultar as depositadas. Ao
 // confirmar o depósito, só o toast padrão de baixo (o Jorge pediu
 // para remover o cartão de celebração do centro da tela).
+// Seleção múltipla: botão "Selecionar" entra no modo em que tocar
+// numa semana/caixinha pendente marca/desmarca; a barra fixa de
+// baixo mostra quantidade e total e deposita todas de uma vez.
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '../api'
@@ -18,19 +21,63 @@ import NoteGroup from '../components/NoteGroup.vue'
 import ProgressBar from '../components/ProgressBar.vue'
 import BoxesDetail from '../components/BoxesDetail.vue'
 import { DIFFICULTY_LABELS } from '../../shared/challenge'
-import { ArrowLeft, Check, Pencil } from 'lucide-vue-next'
+import { ArrowLeft, Check, CheckCheck, Pencil, X } from 'lucide-vue-next'
 
 const route = useRoute()
 const router = useRouter()
 const store = useAppStore()
 const challenge = ref<ChallengeDetail | null>(null)
 const loading = ref(true)
-const depositTarget = ref<ChallengeDeposit | null>(null)
+const depositTargets = ref<ChallengeDeposit[] | null>(null)
 const undoPending = ref(false)
 const editing = ref(route.name === 'challenge-edit')
-const justDoneId = ref<string | null>(null)
+const justDoneIds = ref<string[]>([])
 let justDoneTimer: ReturnType<typeof setTimeout> | undefined
 const today = todayIso()
+
+// --- Seleção múltipla ---
+const selecting = ref(false)
+const selectedIds = ref<string[]>([])
+
+const pendingDeposits = computed(
+  () => challenge.value?.deposits.filter((d) => d.completedAt === null) ?? []
+)
+// "Selecionar todas" pega só as pendentes visíveis: nas caixinhas com
+// "Ocultar as já depositadas" ligado, as depositadas já estão fora da
+// tela e as pendentes são todas as visíveis; nas 52 semanas, todas.
+const visiblePending = computed(() => pendingDeposits.value)
+const selectedDeposits = computed(() =>
+  (challenge.value?.deposits ?? []).filter((d) => selectedIds.value.includes(d.id))
+)
+const selectedTotalCents = computed(() =>
+  selectedDeposits.value.reduce((sum, d) => sum + d.amountCents, 0)
+)
+const allVisibleSelected = computed(
+  () =>
+    visiblePending.value.length > 0 &&
+    visiblePending.value.every((d) => selectedIds.value.includes(d.id))
+)
+
+function startSelecting() {
+  selecting.value = true
+  selectedIds.value = []
+}
+function cancelSelecting() {
+  selecting.value = false
+  selectedIds.value = []
+}
+function toggleSelect(deposit: ChallengeDeposit) {
+  if (deposit.completedAt !== null) return
+  selectedIds.value = selectedIds.value.includes(deposit.id)
+    ? selectedIds.value.filter((id) => id !== deposit.id)
+    : [...selectedIds.value, deposit.id]
+}
+function selectAllVisible() {
+  selectedIds.value = visiblePending.value.map((d) => d.id)
+}
+function clearSelection() {
+  selectedIds.value = []
+}
 
 const groups = computed(() => {
   const map = new Map<string, { label: string; deposits: ChallengeDeposit[] }>()
@@ -86,16 +133,17 @@ async function onToggleHide(hide: boolean) {
 }
 
 function onDepositDone(updated: ChallengeDetail) {
-  const deposit = depositTarget.value
+  const targets = depositTargets.value ?? []
   challenge.value = updated
-  depositTarget.value = null
+  depositTargets.value = null
+  cancelSelecting()
   // Sem cartão de celebração: o toast de baixo (DepositModal) é a única
-  // notificação; aqui só o preenchimento suave da semana/caixinha.
-  if (deposit) {
-    justDoneId.value = deposit.id
+  // notificação; aqui só o preenchimento suave das semanas/caixinhas.
+  if (targets.length > 0) {
+    justDoneIds.value = targets.map((d) => d.id)
     clearTimeout(justDoneTimer)
     justDoneTimer = setTimeout(() => {
-      justDoneId.value = null
+      justDoneIds.value = []
     }, 900)
   }
 }
@@ -126,6 +174,7 @@ function closeEdit() {
 
 function onEditDone(updated: ChallengeDetail) {
   challenge.value = updated
+  cancelSelecting()
   closeEdit()
 }
 
@@ -136,7 +185,7 @@ async function onDeleted() {
 </script>
 
 <template>
-  <main class="page">
+  <main class="page" :style="selecting && selectedIds.length > 0 ? { paddingBottom: '8rem' } : undefined">
     <section v-if="loading" aria-hidden="true" class="space-y-4">
       <div class="skeleton" style="height: 1.25rem; max-width: 12rem" />
       <div class="skeleton" style="height: 8rem" />
@@ -168,7 +217,23 @@ async function onDeleted() {
             >
               Concluído
             </span>
-            <button type="button" class="btn-ghost-outline" @click="editing = true">
+            <button
+              v-if="!selecting && pendingDeposits.length > 0"
+              type="button"
+              class="btn-ghost-outline"
+              @click="startSelecting"
+            >
+              <span class="inline-flex items-center gap-1.5">
+                <CheckCheck :size="14" aria-hidden="true" />
+                Selecionar
+              </span>
+            </button>
+            <button
+              type="button"
+              class="btn-ghost-outline"
+              :disabled="selecting"
+              @click="editing = true"
+            >
               <span class="inline-flex items-center gap-1.5">
                 <Pencil :size="14" aria-hidden="true" />
                 Editar
@@ -184,16 +249,53 @@ async function onDeleted() {
             :deposits-count="challenge.deposits.length"
           />
         </div>
+        <div
+          v-if="selecting"
+          class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[var(--border)] pt-3"
+        >
+          <span class="text-sm font-medium text-[var(--text)]">
+            Toque nas {{ challenge.type === 'weeks52' ? 'semanas' : 'caixinhas' }} para selecionar
+          </span>
+          <span class="ml-auto flex flex-wrap items-center gap-1">
+            <button
+              type="button"
+              class="min-h-11 rounded-md px-2 text-sm font-medium text-[var(--accent)] disabled:opacity-50"
+              :disabled="allVisibleSelected"
+              @click="selectAllVisible"
+            >
+              Selecionar todas as pendentes
+            </button>
+            <button
+              type="button"
+              class="min-h-11 rounded-md px-2 text-sm font-medium text-[var(--dim)] disabled:opacity-50"
+              :disabled="selectedIds.length === 0"
+              @click="clearSelection"
+            >
+              Limpar
+            </button>
+            <button
+              type="button"
+              class="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-medium text-[var(--dim)]"
+              @click="cancelSelecting"
+            >
+              <X :size="15" aria-hidden="true" />
+              Cancelar
+            </button>
+          </span>
+        </div>
       </section>
 
       <BoxesDetail
         v-if="challenge.type === 'boxes'"
         :challenge="challenge"
         :undo-pending="undoPending"
-        :just-done-id="justDoneId"
-        @deposit="depositTarget = $event"
+        :just-done-ids="justDoneIds"
+        :selecting="selecting"
+        :selected-ids="selectedIds"
+        @deposit="depositTargets = [$event]"
         @undo="onUndo"
         @toggle-hide="onToggleHide"
+        @toggle-select="toggleSelect"
       />
 
       <section
@@ -217,59 +319,137 @@ async function onDeleted() {
           </span>
         </div>
         <div class="grid grid-cols-3 items-start gap-2 pb-3 sm:grid-cols-4 lg:grid-cols-6">
-          <div
-            v-for="deposit in group.deposits"
-            :key="deposit.id"
-            class="week-card rounded-lg border border-[var(--border)] p-2"
-            :class="{ 'just-done': justDoneId === deposit.id }"
-            :style="
-              deposit.completedAt !== null ? { background: 'var(--income-soft)' } : undefined
-            "
-          >
-            <span class="flex items-center justify-between gap-1">
-              <span class="text-[11px] font-medium text-[var(--dim)]">
-                Sem. {{ deposit.position }}
-              </span>
-              <Check v-if="deposit.completedAt !== null" :size="13" :stroke-width="2.5" aria-hidden="true" :style="{ color: 'var(--income)' }" />
-            </span>
-            <span class="tnum block text-sm font-semibold text-[var(--text)]">
-              {{ formatCents(deposit.amountCents) }}
-            </span>
-            <NoteGroup :cents="deposit.amountCents" />
-            <span
-              class="mt-1 block text-[10px]"
-              :style="{ color: isLate(deposit) ? 'var(--warn)' : 'var(--dim)' }"
+          <template v-for="deposit in group.deposits" :key="deposit.id">
+            <!-- No modo seleção, a semana pendente inteira é o botão de marcar/desmarcar. -->
+            <button
+              v-if="selecting && deposit.completedAt === null"
+              type="button"
+              class="week-card min-h-11 rounded-lg border p-2 text-left"
+              :aria-pressed="selectedIds.includes(deposit.id)"
+              :aria-label="`${selectedIds.includes(deposit.id) ? 'Desmarcar' : 'Selecionar'} semana ${deposit.position} de ${formatCents(deposit.amountCents)}`"
+              :style="
+                selectedIds.includes(deposit.id)
+                  ? {
+                      borderColor: 'var(--accent)',
+                      borderWidth: '2px',
+                      background: 'var(--accent-soft)'
+                    }
+                  : { borderColor: 'var(--border)' }
+              "
+              @click="toggleSelect(deposit)"
             >
-              {{ formatDateBr(deposit.dueDate ?? '').slice(0, 5) }}{{ isLate(deposit) ? ' · atrasado' : '' }}
-            </span>
-            <span class="mt-1.5 block">
-              <button
-                v-if="deposit.completedAt !== null"
-                type="button"
-                class="w-full text-center text-[11px] font-medium text-[var(--expense)] disabled:opacity-50"
-                :disabled="undoPending"
-                @click="onUndo(deposit)"
+              <span class="flex items-center justify-between gap-1">
+                <span class="text-[11px] font-medium text-[var(--dim)]">
+                  Sem. {{ deposit.position }}
+                </span>
+                <span
+                  class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2"
+                  :style="
+                    selectedIds.includes(deposit.id)
+                      ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#fff' }
+                      : { borderColor: 'var(--dim)', color: 'transparent' }
+                  "
+                  aria-hidden="true"
+                >
+                  <Check :size="12" :stroke-width="3" aria-hidden="true" />
+                </span>
+              </span>
+              <span class="tnum block text-sm font-semibold text-[var(--text)]">
+                {{ formatCents(deposit.amountCents) }}
+              </span>
+              <NoteGroup :cents="deposit.amountCents" static />
+              <span
+                class="mt-1 block text-[10px]"
+                :style="{ color: isLate(deposit) ? 'var(--warn)' : 'var(--dim)' }"
               >
-                Desfazer
-              </button>
-              <button
-                v-else
-                type="button"
-                class="w-full rounded-md bg-[var(--accent)] px-2 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
-                @click="depositTarget = deposit"
+                {{ formatDateBr(deposit.dueDate ?? '').slice(0, 5) }}{{ isLate(deposit) ? ' · atrasado' : '' }}
+              </span>
+            </button>
+            <div
+              v-else
+              class="week-card rounded-lg border border-[var(--border)] p-2"
+              :class="{ 'just-done': justDoneIds.includes(deposit.id) }"
+              :style="
+                deposit.completedAt !== null ? { background: 'var(--income-soft)' } : undefined
+              "
+            >
+              <span class="flex items-center justify-between gap-1">
+                <span class="text-[11px] font-medium text-[var(--dim)]">
+                  Sem. {{ deposit.position }}
+                </span>
+                <Check v-if="deposit.completedAt !== null" :size="13" :stroke-width="2.5" aria-hidden="true" :style="{ color: 'var(--income)' }" />
+              </span>
+              <span class="tnum block text-sm font-semibold text-[var(--text)]">
+                {{ formatCents(deposit.amountCents) }}
+              </span>
+              <NoteGroup :cents="deposit.amountCents" />
+              <span
+                class="mt-1 block text-[10px]"
+                :style="{ color: isLate(deposit) ? 'var(--warn)' : 'var(--dim)' }"
               >
-                Depositar
-              </button>
-            </span>
-          </div>
+                {{ formatDateBr(deposit.dueDate ?? '').slice(0, 5) }}{{ isLate(deposit) ? ' · atrasado' : '' }}
+              </span>
+              <span class="mt-1.5 block">
+                <button
+                  v-if="deposit.completedAt !== null && !selecting"
+                  type="button"
+                  class="min-h-11 w-full text-center text-[11px] font-medium text-[var(--expense)] disabled:opacity-50"
+                  :disabled="undoPending"
+                  @click="onUndo(deposit)"
+                >
+                  Desfazer
+                </button>
+                <span
+                  v-else-if="deposit.completedAt !== null"
+                  class="block py-1.5 text-center text-[11px] font-medium"
+                  :style="{ color: 'var(--income)' }"
+                >
+                  Guardado
+                </span>
+                <button
+                  v-else
+                  type="button"
+                  class="min-h-11 w-full rounded-md bg-[var(--accent)] px-2 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
+                  @click="depositTargets = [deposit]"
+                >
+                  Depositar
+                </button>
+              </span>
+            </div>
+          </template>
         </div>
       </section>
 
+      <!-- Barra da seleção: fixa embaixo, acima da área segura, sem cobrir o conteúdo. -->
+      <div
+        v-if="selecting && selectedIds.length > 0"
+        class="selection-bar fixed right-3 bottom-3 left-3 z-40 mx-auto flex max-w-[72rem] items-center gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 shadow-lg sm:right-4 sm:bottom-4 sm:left-4"
+        :style="{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }"
+        role="region"
+        aria-label="Depósitos selecionados"
+      >
+        <p class="tnum min-w-0 flex-1 text-sm text-[var(--text)]" aria-live="polite">
+          <strong>{{ selectedIds.length }}</strong>
+          {{ selectedIds.length === 1 ? 'selecionado' : 'selecionados' }} ·
+          <strong>{{ formatCents(selectedTotalCents) }}</strong>
+        </p>
+        <button type="button" class="btn-ghost-outline shrink-0" @click="cancelSelecting">
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn-primary-cfp shrink-0"
+          @click="depositTargets = selectedDeposits"
+        >
+          Depositar
+        </button>
+      </div>
+
       <DepositModal
-        v-if="depositTarget"
+        v-if="depositTargets && depositTargets.length > 0"
         :challenge="challenge"
-        :deposit="depositTarget"
-        @close="depositTarget = null"
+        :deposits="depositTargets"
+        @close="depositTargets = null"
         @done="onDepositDone"
       />
 

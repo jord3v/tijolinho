@@ -100,6 +100,22 @@ export const depositToggleSchema = z.object({
     .optional()
 })
 
+// Depósito em lote (seleção múltipla): vários depósitos pendentes do
+// mesmo desafio marcados de uma vez, com uma data para todos. O teto
+// de 500 acompanha o máximo de caixinhas de um desafio.
+export const depositBatchSchema = z.object({
+  depositIds: z
+    .array(z.string().trim().min(1, 'Selecione ao menos um depósito.').max(80))
+    .min(1, 'Selecione ao menos um depósito.')
+    .max(500, 'Selecione no máximo 500 depósitos por vez.')
+    .refine((ids) => new Set(ids).size === ids.length, 'Há depósitos repetidos na seleção.'),
+  completedDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe a data do depósito.')
+    .refine((value) => parseDate(value) !== null, 'Informe uma data válida.')
+    .optional()
+})
+
 export function fieldErrors(error: z.ZodError): Record<string, string> {
   const fields: Record<string, string> = {}
   for (const issue of error.issues) {

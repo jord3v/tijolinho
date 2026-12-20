@@ -39,7 +39,9 @@ export const useAppStore = defineStore('app', {
     },
     toast(message: string, error = false) {
       const id = Date.now() + Math.random()
-      this.toasts.push({ id, message, error })
+      // Uma notificação por vez: a nova substitui a anterior, para
+      // nunca empilharem duas na tela (pedido do Jorge).
+      this.toasts = [{ id, message, error }]
       setTimeout(() => {
         this.toasts = this.toasts.filter((toast) => toast.id !== id)
       }, 4000)

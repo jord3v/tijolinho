@@ -568,6 +568,142 @@ describe('visão geral', () => {
   })
 })
 
+describe('depósito em lote (seleção múltipla)', () => {
+  let batchWeeksId = ''
+  let batchDeposits: any[] = []
+
+  it('marca vários depósitos de uma vez com a mesma data', async () => {
+    const created = await request('/api/challenges', {
+      method: 'POST',
+      cookie,
+      body: {
+        type: 'weeks52',
+        name: 'Lote teste',
+        initialAmountCents: 1000,
+        startDate: '2026-01-05',
+        depositWeekday: 1
+      }
+    })
+    expect(created.status).toBe(201)
+    batchWeeksId = created.body.challenge.id
+    batchDeposits = created.body.challenge.deposits
+
+    const ids = batchDeposits.slice(0, 3).map((d: any) => d.id)
+    const res = await request(`/api/challenges/${batchWeeksId}/deposits/batch`, {
+      method: 'POST',
+      cookie,
+      body: { depositIds: ids, completedDate: '2026-01-20' }
+    })
+    expect(res.status).toBe(200)
+    expect(res.body.deposited).toEqual({ count: 3, totalCents: 1000 + 2000 + 3000 })
+    expect(res.body.challenge.completedCount).toBe(3)
+    expect(res.body.challenge.savedCents).toBe(6000)
+    for (const deposit of res.body.challenge.deposits.slice(0, 3)) {
+      expect(deposit.completedAt).toBe(Date.parse('2026-01-20T12:00:00Z'))
+    }
+    expect(res.body.challenge.deposits[3].completedAt).toBeNull()
+  })
+
+  it('recusa lote com depósito já feito sem aplicar parcial', async () => {
+    const res = await request(`/api/challenges/${batchWeeksId}/deposits/batch`, {
+      method: 'POST',
+      cookie,
+      body: { depositIds: [batchDeposits[0].id, batchDeposits[3].id] }
+    })
+    expect(res.status).toBe(422)
+    const detail = await request(`/api/challenges/${batchWeeksId}`, { cookie })
+    expect(detail.body.challenge.completedCount).toBe(3)
+    expect(detail.body.challenge.deposits[3].completedAt).toBeNull()
+  })
+
+  it('recusa lote com ID de fora do desafio sem aplicar parcial', async () => {
+    const res = await request(`/api/challenges/${batchWeeksId}/deposits/batch`, {
+      method: 'POST',
+      cookie,
+      body: { depositIds: [batchDeposits[3].id, 'nao-existe'] }
+    })
+    expect(res.status).toBe(422)
+    const detail = await request(`/api/challenges/${batchWeeksId}`, { cookie })
+    expect(detail.body.challenge.deposits[3].completedAt).toBeNull()
+
+    const empty = await request(`/api/challenges/${batchWeeksId}/deposits/batch`, {
+      method: 'POST',
+      cookie,
+      body: { depositIds: [] }
+    })
+    expect(empty.status).toBe(422)
+    const duplicated = await request(`/api/challenges/${batchWeeksId}/deposits/batch`, {
+      method: 'POST',
+      cookie,
+      body: { depositIds: [batchDeposits[3].id, batchDeposits[3].id] }
+    })
+    expect(duplicated.status).toBe(422)
+  })
+
+  it('deposita caixinhas em lote e isola por usuário', async () => {
+    const created = await request('/api/challenges', {
+      method: 'POST',
+      cookie,
+      body: {
+        type: 'boxes',
+        name: 'Lote caixinhas',
+        depositCount: 10,
+        notesCents: [500, 1000],
+        difficulty: 'medio'
+      }
+    })
+    expect(created.status).toBe(201)
+    const boxesBatchId = created.body.challenge.id
+    const boxes = created.body.challenge.deposits
+    const ids = boxes.slice(0, 4).map((d: any) => d.id)
+
+    expect(
+      (
+        await request(`/api/challenges/${boxesBatchId}/deposits/batch`, {
+          method: 'POST',
+          body: { depositIds: ids }
+        })
+      ).status
+    ).toBe(401)
+
+    const otherId = crypto.randomUUID()
+    const now = Date.now()
+    await testEnv.DB.prepare(
+      `INSERT INTO users (id, name, email, password_hash, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?5)`
+    )
+      .bind(otherId, 'Quinta Pessoa', 'quinta@example.com', await hashPassword('outra-senha-4'), now)
+      .run()
+    const token = randomToken()
+    await testEnv.DB.prepare(
+      `INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (?1, ?2, ?3, ?4)`
+    )
+      .bind(await sha256Hex(token), otherId, now + 60_000, now)
+      .run()
+    expect(
+      (
+        await request(`/api/challenges/${boxesBatchId}/deposits/batch`, {
+          method: 'POST',
+          cookie: `guardei_session=${token}`,
+          body: { depositIds: ids }
+        })
+      ).status
+    ).toBe(404)
+
+    const res = await request(`/api/challenges/${boxesBatchId}/deposits/batch`, {
+      method: 'POST',
+      cookie,
+      body: { depositIds: ids, completedDate: '2026-02-01' }
+    })
+    expect(res.status).toBe(200)
+    expect(res.body.deposited.count).toBe(4)
+    expect(res.body.challenge.completedCount).toBe(4)
+    for (const deposit of res.body.challenge.deposits.slice(0, 4)) {
+      expect(deposit.completedAt).toBe(Date.parse('2026-02-01T12:00:00Z'))
+    }
+  })
+})
+
 describe('limite de tentativas de login', () => {
   it('bloqueia temporariamente após falhas repetidas', async () => {
     await request('/api/auth/logout', { method: 'POST', body: {}, cookie })

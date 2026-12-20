@@ -1,12 +1,13 @@
 import { Hono, type Context, type Next } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
-import { and, asc, count, desc, eq, gt, or } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, inArray, isNull, or } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { hashPassword, randomToken, sha256Hex, verifyPassword } from './auth'
 import { challengeDeposits, challenges, loginAttempts, sessions, users } from './schema'
 import {
   challengePreferencesSchema,
   challengeSchema,
+  depositBatchSchema,
   depositToggleSchema,
   fieldErrors,
   loginSchema,
@@ -610,6 +611,67 @@ export function createApp() {
         .where(and(eq(challenges.id, challenge.id), eq(challenges.userId, c.get('user').id)))
     ])
     return c.json({ ok: true })
+  })
+
+  // Depósito em lote da seleção múltipla: tudo ou nada. Todos os IDs
+  // precisam ser depósitos pendentes deste desafio do próprio usuário;
+  // se algum não for, nada é aplicado.
+  app.post('/api/challenges/:id/deposits/batch', requireUser, async (c) => {
+    const parsed = depositBatchSchema.safeParse(await readJson(c))
+    if (!parsed.success) {
+      return c.json({ error: 'Confira os campos destacados.', fields: fieldErrors(parsed.error) }, 422)
+    }
+    const database = db(c.env)
+    const challenge = await ownChallenge(database, c.get('user').id, c.req.param('id') ?? '')
+    if (!challenge) return c.json({ error: 'Desafio não encontrado.' }, 404)
+    const existing = await depositsOf(database, challenge.id)
+    const byId = new Map(existing.map((deposit) => [deposit.id, deposit]))
+    const selected = parsed.data.depositIds.map((id) => byId.get(id))
+    if (selected.some((deposit) => !deposit)) {
+      return c.json(
+        { error: 'Algum depósito selecionado não pertence a este desafio. Atualize a página e tente de novo.' },
+        422
+      )
+    }
+    if (selected.some((deposit) => deposit?.completedAt !== null)) {
+      return c.json(
+        { error: 'Algum depósito selecionado já foi feito. Atualize a página e tente de novo.' },
+        422
+      )
+    }
+    const completedAt = parsed.data.completedDate
+      ? Date.parse(`${parsed.data.completedDate}T12:00:00Z`)
+      : Date.now()
+    // Updates condicionais (só pendentes) em lotes de IDs dentro do
+    // mesmo batch do D1, que é transacional: ou aplica tudo, ou nada.
+    const statements = []
+    for (let index = 0; index < parsed.data.depositIds.length; index += 50) {
+      statements.push(
+        database
+          .update(challengeDeposits)
+          .set({ completedAt })
+          .where(
+            and(
+              eq(challengeDeposits.challengeId, challenge.id),
+              isNull(challengeDeposits.completedAt),
+              inArray(challengeDeposits.id, parsed.data.depositIds.slice(index, index + 50))
+            )
+          )
+      )
+    }
+    await database.batch(statements as [(typeof statements)[number], ...typeof statements])
+    const deposits = await depositsOf(database, challenge.id)
+    const detail: ChallengeDetail = {
+      ...summarize(challenge, deposits),
+      deposits: deposits.map(depositFromRow)
+    }
+    return c.json({
+      challenge: detail,
+      deposited: {
+        count: selected.length,
+        totalCents: selected.reduce((sum, deposit) => sum + (deposit?.amountCents ?? 0), 0)
+      }
+    })
   })
 
   app.patch('/api/challenges/:id/deposits/:depositId', requireUser, async (c) => {
