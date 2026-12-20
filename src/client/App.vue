@@ -20,7 +20,8 @@ async function logout() {
         class="flex items-center gap-4 px-4 md:px-6"
         style="min-height: 4rem; max-width: 72rem; margin: 0 auto"
       >
-        <RouterLink to="/desafios" class="font-bold text-slate-900 no-underline text-lg">
+        <RouterLink to="/desafios" class="brand font-bold text-slate-900 no-underline text-lg">
+          <span class="brand-coin" aria-hidden="true">R$</span>
           Guardei
         </RouterLink>
         <nav v-if="store.user" aria-label="Principal">
@@ -45,7 +46,11 @@ async function logout() {
         </div>
       </div>
     </header>
-    <RouterView />
+    <RouterView v-slot="{ Component, route: viewRoute }">
+      <Transition name="page" mode="out-in">
+        <component :is="Component" :key="viewRoute.fullPath" />
+      </Transition>
+    </RouterView>
   </div>
   <Toasts />
 </template>

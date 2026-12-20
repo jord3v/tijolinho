@@ -5,9 +5,9 @@ const store = useAppStore()
 </script>
 
 <template>
-  <div class="toast-wrap" aria-live="polite">
+  <TransitionGroup name="toast" tag="div" class="toast-wrap" aria-live="polite">
     <div v-for="toast in store.toasts" :key="toast.id" class="toast" :class="{ error: toast.error }">
       {{ toast.message }}
     </div>
-  </div>
+  </TransitionGroup>
 </template>

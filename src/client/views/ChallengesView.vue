@@ -5,6 +5,9 @@ import { api } from '../api'
 import { useAppStore } from '../stores/app'
 import { formatCents, formatDateBr, normalize } from '../utils'
 import type { ChallengeSummary } from '../../shared/types'
+import AnimatedMoney from '../components/AnimatedMoney.vue'
+import PiggyBank from '../components/PiggyBank.vue'
+import ProgressBar from '../components/ProgressBar.vue'
 
 const store = useAppStore()
 const challenges = ref<ChallengeSummary[]>([])
@@ -22,6 +25,9 @@ const totalSaved = computed(() =>
 )
 const totalGoal = computed(() =>
   challenges.value.reduce((sum, challenge) => sum + challenge.totalCents, 0)
+)
+const overallPercent = computed(() =>
+  totalGoal.value > 0 ? (totalSaved.value / totalGoal.value) * 100 : 0
 )
 
 onMounted(async () => {
@@ -48,20 +54,28 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div class="summary-grid">
-      <section class="card card-pad">
-        <p class="summary-label">Já guardado</p>
-        <p class="summary-value">{{ loading ? '—' : formatCents(totalSaved) }}</p>
-      </section>
-      <section class="card card-pad">
-        <p class="summary-label">Meta total</p>
-        <p class="summary-value">{{ loading ? '—' : formatCents(totalGoal) }}</p>
-      </section>
-      <section class="card card-pad">
-        <p class="summary-label">Desafios</p>
-        <p class="summary-value">{{ loading ? '—' : challenges.length }}</p>
-      </section>
-    </div>
+    <section v-if="loading" aria-hidden="true">
+      <div class="skeleton" style="height: 10.5rem; margin-bottom: 1.25rem" />
+      <div class="challenge-grid">
+        <div class="skeleton" style="height: 9rem" />
+        <div class="skeleton" style="height: 9rem" />
+      </div>
+    </section>
+
+    <template v-else>
+    <section class="card card-pad hero-card rise" style="margin-bottom: 1.25rem">
+      <p class="hero-label">Já guardado no total</p>
+      <p class="hero-value"><AnimatedMoney :cents="totalSaved" /></p>
+      <p class="hero-sub">
+        <template v-if="challenges.length">
+          de {{ formatCents(totalGoal) }} em {{ challenges.length }}
+          {{ challenges.length === 1 ? 'desafio' : 'desafios' }} ·
+          {{ overallPercent.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) }}% da meta
+        </template>
+        <template v-else>Seu cofrinho está esperando o primeiro depósito.</template>
+      </p>
+      <ProgressBar v-if="challenges.length" :percent="overallPercent" large />
+    </section>
 
     <div style="margin-bottom: 1.25rem">
       <div class="search-input">
@@ -80,23 +94,27 @@ onMounted(async () => {
       </div>
     </div>
 
-    <p v-if="loading" class="text-sm text-slate-500">Carregando...</p>
-
-    <section v-else-if="challenges.length === 0" class="card empty-state">
-      <p style="margin: 0 0 1rem">Você ainda não tem nenhum desafio.</p>
+    <section v-if="challenges.length === 0" class="card empty-state rise">
+      <PiggyBank :size="150" />
+      <p class="empty-title">Bora encher esse cofrinho?</p>
+      <p class="empty-text">
+        Você ainda não tem nenhum desafio. Crie o primeiro de 52 semanas e veja,
+        depósito a depósito, a meta chegar.
+      </p>
       <RouterLink to="/desafios/novo" class="btn btn-primary">Criar o primeiro desafio</RouterLink>
     </section>
 
-    <section v-else-if="filtered.length === 0" class="card empty-state">
+    <section v-else-if="filtered.length === 0" class="card empty-state rise">
       <p style="margin: 0">Nenhum desafio encontrado para “{{ search }}”.</p>
     </section>
 
     <div v-else class="challenge-grid">
       <RouterLink
-        v-for="challenge in filtered"
+        v-for="(challenge, index) in filtered"
         :key="challenge.id"
         :to="`/desafios/${challenge.id}`"
-        class="card card-pad challenge-card"
+        class="card card-pad challenge-card rise"
+        :style="{ animationDelay: `${Math.min(index, 8) * 70}ms` }"
       >
         <div class="flex items-start justify-between gap-3">
           <h2 class="font-semibold" style="margin: 0; overflow-wrap: anywhere">
@@ -105,12 +123,11 @@ onMounted(async () => {
           <span class="badge">52 semanas</span>
         </div>
         <p class="text-sm text-slate-500" style="margin: .5rem 0 1rem">
-          {{ formatCents(challenge.savedCents) }} de {{ formatCents(challenge.totalCents) }}
-          · {{ challenge.completedCount }} de 52 depósitos
+          <AnimatedMoney :cents="challenge.savedCents" /> de
+          {{ formatCents(challenge.totalCents) }} · {{ challenge.completedCount }} de 52
+          depósitos
         </p>
-        <div class="progress" aria-hidden="true">
-          <div class="progress-bar" :style="{ width: `${challenge.progressPercent}%` }" />
-        </div>
+        <ProgressBar :percent="challenge.progressPercent" />
         <p class="text-sm" style="margin: .75rem 0 0">
           <template v-if="challenge.nextDeposit">
             Próximo: semana {{ challenge.nextDeposit.weekNumber }},
@@ -121,5 +138,6 @@ onMounted(async () => {
         </p>
       </RouterLink>
     </div>
+    </template>
   </main>
 </template>

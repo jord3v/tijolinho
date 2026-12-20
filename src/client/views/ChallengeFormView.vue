@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api, ApiError } from '../api'
 import { useAppStore } from '../stores/app'
@@ -17,6 +17,7 @@ import { firstDueDate, parseDate, weeks52Preview } from '../../shared/challenge'
 import type { ChallengeDetail } from '../../shared/types'
 import Field from '../components/Field.vue'
 import Stepper from '../components/Stepper.vue'
+import AnimatedMoney from '../components/AnimatedMoney.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -28,6 +29,10 @@ const isEdit = computed(() => challengeId.value !== null)
 
 const steps = ['Desafio', 'Agenda', 'Revisão']
 const step = ref(0)
+const stepDirection = ref<'step-next' | 'step-prev'>('step-next')
+watch(step, (value, previous) => {
+  stepDirection.value = value >= previous ? 'step-next' : 'step-prev'
+})
 const loading = ref(false)
 const busy = ref(false)
 const form = reactive({
@@ -156,12 +161,17 @@ async function submit() {
       </div>
     </div>
 
-    <p v-if="loading" class="text-sm text-slate-500">Carregando...</p>
+    <section v-if="loading" aria-hidden="true">
+      <div class="skeleton" style="height: 18rem" />
+    </section>
 
     <section v-else class="card card-pad">
       <Stepper :steps="steps" :current="step" @select="goTo" />
 
       <form @submit.prevent="step === steps.length - 1 ? submit() : next()">
+        <div class="step-stage">
+          <Transition :name="stepDirection" mode="out-in">
+            <div :key="step">
         <div v-if="step === 0" class="form-grid">
           <Field label="Nome do desafio" span="span-8" :error="errors.name">
             <input
@@ -231,15 +241,15 @@ async function submit() {
           </div>
           <div class="review-row">
             <dt>Semana 1</dt>
-            <dd>{{ formatCents(preview.firstWeekCents) }}</dd>
+            <dd><AnimatedMoney :cents="preview.firstWeekCents" /></dd>
           </div>
           <div class="review-row">
             <dt>Semana 52</dt>
-            <dd>{{ formatCents(preview.lastWeekCents) }}</dd>
+            <dd><AnimatedMoney :cents="preview.lastWeekCents" /></dd>
           </div>
           <div class="review-row">
             <dt>Total ao final</dt>
-            <dd><strong>{{ formatCents(preview.totalCents) }}</strong></dd>
+            <dd><strong><AnimatedMoney :cents="preview.totalCents" :duration="1000" /></strong></dd>
           </div>
           <div class="review-row">
             <dt>Depósitos</dt>
@@ -253,6 +263,10 @@ async function submit() {
             <dd>As parcelas serão recalculadas, mas as semanas já guardadas continuam marcadas.</dd>
           </div>
         </dl>
+
+            </div>
+          </Transition>
+        </div>
 
         <div class="form-actions">
           <button

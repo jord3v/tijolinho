@@ -63,6 +63,13 @@ export function focusFirstInvalid(): void {
   })
 }
 
+export function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+}
+
 export function normalize(value: string): string {
   return value
     .normalize('NFD')

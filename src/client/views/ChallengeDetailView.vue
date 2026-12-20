@@ -6,6 +6,9 @@ import { useAppStore } from '../stores/app'
 import { WEEKDAY_LABELS, formatCents, formatDateBr } from '../utils'
 import type { ChallengeDeposit, ChallengeDetail } from '../../shared/types'
 import ConfirmModal from '../components/ConfirmModal.vue'
+import AnimatedMoney from '../components/AnimatedMoney.vue'
+import Celebration from '../components/Celebration.vue'
+import ProgressBar from '../components/ProgressBar.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -14,6 +17,9 @@ const challenge = ref<ChallengeDetail | null>(null)
 const loading = ref(true)
 const togglingId = ref<string | null>(null)
 const confirmingDelete = ref(false)
+const celebration = ref<{ amountCents: number; weekNumber: number; milestone: number | null } | null>(null)
+const justDoneId = ref<string | null>(null)
+let celebrationTimer: ReturnType<typeof setTimeout> | undefined
 const deleting = ref(false)
 
 const percentLabel = computed(() =>
@@ -38,12 +44,28 @@ async function toggle(deposit: ChallengeDeposit) {
   if (!challenge.value || togglingId.value) return
   togglingId.value = deposit.id
   const completed = deposit.completedAt === null
+  const percentBefore = challenge.value.progressPercent
   try {
     const data = await api<{ challenge: ChallengeDetail }>(
       `/api/challenges/${challenge.value.id}/deposits/${deposit.id}`,
       { method: 'PATCH', body: JSON.stringify({ completed }) }
     )
     challenge.value = data.challenge
+    if (completed) {
+      const percentAfter = data.challenge.progressPercent
+      const milestone =
+        [25, 50, 75, 100].find((mark) => percentBefore < mark && percentAfter >= mark) ?? null
+      celebration.value = { amountCents: deposit.amountCents, weekNumber: deposit.weekNumber, milestone }
+      justDoneId.value = deposit.id
+      clearTimeout(celebrationTimer)
+      celebrationTimer = setTimeout(
+        () => {
+          celebration.value = null
+          justDoneId.value = null
+        },
+        milestone ? 2800 : 1900
+      )
+    }
     store.toast(
       completed
         ? `Guardei! Semana ${deposit.weekNumber}: ${formatCents(deposit.amountCents)} guardados.`
@@ -73,7 +95,11 @@ async function remove() {
 
 <template>
   <main class="page">
-    <p v-if="loading" class="text-sm text-slate-500">Carregando...</p>
+    <section v-if="loading" aria-hidden="true">
+      <div class="skeleton" style="height: 2.5rem; max-width: 22rem; margin-bottom: 1.25rem" />
+      <div class="skeleton" style="height: 10.5rem; margin-bottom: 1.25rem" />
+      <div class="skeleton" style="height: 16rem" />
+    </section>
 
     <template v-else-if="challenge">
       <div class="page-head">
@@ -96,17 +122,20 @@ async function remove() {
         </div>
       </div>
 
+      <section class="card card-pad hero-card rise" style="margin-bottom: 1rem">
+        <p class="hero-label">Já guardado</p>
+        <p class="hero-value"><AnimatedMoney :cents="challenge.savedCents" /></p>
+        <p class="hero-sub">
+          {{ challenge.completedCount }} de 52 depósitos · {{ percentLabel }} da meta de
+          {{ formatCents(challenge.totalCents) }}
+        </p>
+        <ProgressBar :percent="challenge.progressPercent" large />
+      </section>
+
       <div class="summary-grid">
         <section class="card card-pad">
-          <p class="summary-label">Já guardado</p>
-          <p class="summary-value">{{ formatCents(challenge.savedCents) }}</p>
-          <p class="text-sm text-slate-500" style="margin: .25rem 0 0">
-            {{ challenge.completedCount }} de 52 depósitos · {{ percentLabel }}
-          </p>
-        </section>
-        <section class="card card-pad">
           <p class="summary-label">Falta guardar</p>
-          <p class="summary-value">{{ formatCents(challenge.remainingCents) }}</p>
+          <p class="summary-value"><AnimatedMoney :cents="challenge.remainingCents" /></p>
           <p class="text-sm text-slate-500" style="margin: .25rem 0 0">
             Meta de {{ formatCents(challenge.totalCents) }}
           </p>
@@ -129,9 +158,30 @@ async function remove() {
         </section>
       </div>
 
-      <section class="card card-pad" style="margin-bottom: 1.25rem">
-        <div class="progress" aria-hidden="true">
-          <div class="progress-bar" :style="{ width: `${challenge.progressPercent}%` }" />
+      <section class="card card-pad rise" style="margin-bottom: 1.25rem">
+        <h2 class="font-semibold" style="margin: 0 0 .25rem">Suas 52 semanas</h2>
+        <p class="text-sm text-slate-500" style="margin: 0 0 1rem">
+          Toque numa semana para marcar ou desmarcar o depósito dela.
+        </p>
+        <div class="week-grid">
+          <button
+            v-for="(deposit, index) in challenge.deposits"
+            :key="deposit.id"
+            type="button"
+            class="week-cell"
+            :class="{
+              done: deposit.completedAt !== null,
+              next: challenge.nextDeposit?.id === deposit.id
+            }"
+            :style="{ animationDelay: `${Math.min(index * 14, 650)}ms` }"
+            :disabled="togglingId === deposit.id"
+            :title="`Semana ${deposit.weekNumber} · ${formatCents(deposit.amountCents)} · ${formatDateBr(deposit.dueDate)}`"
+            :aria-label="`Semana ${deposit.weekNumber}, ${formatCents(deposit.amountCents)}${deposit.completedAt !== null ? ', guardado' : ''}`"
+            :aria-pressed="deposit.completedAt !== null"
+            @click="toggle(deposit)"
+          >
+            {{ deposit.completedAt !== null ? '✓' : deposit.weekNumber }}
+          </button>
         </div>
       </section>
 
@@ -141,7 +191,10 @@ async function remove() {
           v-for="deposit in challenge.deposits"
           :key="deposit.id"
           class="deposit-row"
-          :class="{ 'deposit-done': deposit.completedAt !== null }"
+          :class="{
+            'deposit-done': deposit.completedAt !== null,
+            'just-done': justDoneId === deposit.id
+          }"
         >
           <div class="deposit-main">
             <p class="deposit-title">
@@ -152,7 +205,13 @@ async function remove() {
               <template v-if="deposit.completedAt !== null"> · guardado</template>
             </p>
           </div>
-          <span v-if="deposit.completedAt !== null" class="badge">Guardado</span>
+          <span
+            v-if="deposit.completedAt !== null"
+            class="badge"
+            :class="{ 'badge-pop': justDoneId === deposit.id }"
+          >
+            Guardado
+          </span>
           <button
             type="button"
             class="btn"
@@ -170,6 +229,13 @@ async function remove() {
           </button>
         </div>
       </section>
+
+      <Celebration
+        v-if="celebration"
+        :amount-cents="celebration.amountCents"
+        :week-number="celebration.weekNumber"
+        :milestone="celebration.milestone"
+      />
 
       <ConfirmModal
         v-if="confirmingDelete"

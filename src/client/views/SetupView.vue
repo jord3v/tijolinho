@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, ApiError } from '../api'
 import { useAppStore } from '../stores/app'
@@ -7,11 +7,16 @@ import { focusFirstInvalid, validEmail } from '../utils'
 import type { PublicUser } from '../../shared/types'
 import Field from '../components/Field.vue'
 import Stepper from '../components/Stepper.vue'
+import PiggyBank from '../components/PiggyBank.vue'
 
 const router = useRouter()
 const store = useAppStore()
 const steps = ['Seus dados', 'Senha', 'Revisão']
 const step = ref(0)
+const stepDirection = ref<'step-next' | 'step-prev'>('step-next')
+watch(step, (value, previous) => {
+  stepDirection.value = value >= previous ? 'step-next' : 'step-prev'
+})
 const form = reactive({ name: '', email: '', password: '', passwordConfirmation: '' })
 const errors = reactive<Record<string, string>>({})
 const busy = ref(false)
@@ -94,6 +99,9 @@ async function submit() {
       <Stepper :steps="steps" :current="step" @select="goTo" />
 
       <form @submit.prevent="step === steps.length - 1 ? submit() : next()">
+        <div class="step-stage">
+          <Transition :name="stepDirection" mode="out-in">
+            <div :key="step">
         <div v-if="step === 0" class="form-grid">
           <Field label="Nome" span="span-6" :error="errors.name">
             <input
@@ -161,6 +169,10 @@ async function submit() {
             <dd>Definida</dd>
           </div>
         </dl>
+
+            </div>
+          </Transition>
+        </div>
 
         <div class="form-actions">
           <button
