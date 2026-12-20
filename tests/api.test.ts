@@ -1,0 +1,315 @@
+import { env } from 'cloudflare:workers'
+import { describe, expect, it } from 'vitest'
+import { app, type Env } from '../src/server/app'
+import { hashPassword, randomToken, sha256Hex } from '../src/server/auth'
+import { firstDueDate, planWeeks52, weeks52Preview } from '../src/shared/challenge'
+
+const testEnv = env as unknown as Env
+const ctx = {
+  waitUntil: () => undefined,
+  passThroughOnException: () => undefined
+} as unknown as ExecutionContext
+
+interface Result {
+  status: number
+  body: Record<string, any>
+  cookie: string
+  headers: Headers
+}
+
+async function request(
+  path: string,
+  options: { method?: string; body?: unknown; cookie?: string } = {}
+): Promise<Result> {
+  const response = await app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: options.method ?? 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.cookie ? { Cookie: options.cookie } : {})
+      },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body)
+    }),
+    testEnv,
+    ctx
+  )
+  const setCookie = response.headers.get('set-cookie') ?? ''
+  return {
+    status: response.status,
+    body: (await response.json().catch(() => ({}))) as Record<string, any>,
+    cookie: setCookie.split(';')[0],
+    headers: response.headers
+  }
+}
+
+const setupPayload = {
+  name: 'Pessoa Teste',
+  email: 'pessoa@example.com',
+  password: 'senha-segura-1',
+  passwordConfirmation: 'senha-segura-1'
+}
+
+let cookie = ''
+let challengeId = ''
+let firstDepositId = ''
+
+describe('regras das 52 semanas', () => {
+  it('calcula prévia e total (inicial × 1378)', () => {
+    expect(weeks52Preview(1500)).toEqual({
+      firstWeekCents: 1500,
+      lastWeekCents: 78000,
+      totalCents: 2067000
+    })
+  })
+
+  it('ajusta a primeira parcela para o dia da semana escolhido', () => {
+    // 2027-01-01 é sexta-feira.
+    expect(firstDueDate('2027-01-01', 5)).toBe('2027-01-01')
+    expect(firstDueDate('2027-01-01', 1)).toBe('2027-01-04')
+    const planned = planWeeks52(1000, '2027-01-01', 1)
+    expect(planned).toHaveLength(52)
+    expect(planned[0]).toEqual({ weekNumber: 1, amountCents: 1000, dueDate: '2027-01-04' })
+    expect(planned[51].weekNumber).toBe(52)
+    expect(planned[51].amountCents).toBe(52000)
+    expect(planned[51].dueDate).toBe('2027-12-27')
+  })
+})
+
+describe('setup e autenticação', () => {
+  it('começa exigindo setup e valida os campos no servidor', async () => {
+    const bootstrap = await request('/api/bootstrap')
+    expect(bootstrap.status).toBe(200)
+    expect(bootstrap.body.setupRequired).toBe(true)
+    expect(bootstrap.body.user).toBeNull()
+
+    const invalid = await request('/api/setup', {
+      method: 'POST',
+      body: { ...setupPayload, email: 'invalido', password: 'curta', passwordConfirmation: 'outra' }
+    })
+    expect(invalid.status).toBe(422)
+    expect(invalid.body.fields.email).toBeTruthy()
+    expect(invalid.body.fields.password).toBeTruthy()
+    expect(invalid.body.fields.passwordConfirmation).toBeTruthy()
+  })
+
+  it('cria o primeiro usuário já logado e fecha o setup', async () => {
+    const setup = await request('/api/setup', { method: 'POST', body: setupPayload })
+    expect(setup.status).toBe(201)
+    expect(setup.body.user.email).toBe('pessoa@example.com')
+    expect(setup.body.user.passwordHash).toBeUndefined()
+    expect(setup.cookie).toContain('guardei_session=')
+    const setCookie = setup.headers.get('set-cookie') ?? ''
+    expect(setCookie).toContain('HttpOnly')
+    expect(setCookie).toContain('SameSite=Lax')
+    cookie = setup.cookie
+
+    const bootstrap = await request('/api/bootstrap', { cookie })
+    expect(bootstrap.body.setupRequired).toBe(false)
+    expect(bootstrap.body.user.email).toBe('pessoa@example.com')
+
+    const again = await request('/api/setup', { method: 'POST', body: setupPayload })
+    expect(again.status).toBe(409)
+  })
+
+  it('revoga a sessão no logout e exige login nas rotas protegidas', async () => {
+    await request('/api/auth/logout', { method: 'POST', body: {}, cookie })
+    const revoked = await request('/api/auth/me', { cookie })
+    expect(revoked.status).toBe(401)
+    const unauthenticated = await request('/api/challenges')
+    expect(unauthenticated.status).toBe(401)
+  })
+
+  it('recusa senha errada com erro genérico, igual para e-mail inexistente', async () => {
+    const wrong = await request('/api/auth/login', {
+      method: 'POST',
+      body: { email: setupPayload.email, password: 'senha-errada-1' }
+    })
+    expect(wrong.status).toBe(401)
+    const unknown = await request('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'ninguem@example.com', password: 'senha-errada-1' }
+    })
+    expect(unknown.status).toBe(401)
+    expect(unknown.body.error).toBe(wrong.body.error)
+  })
+
+  it('aceita o login correto', async () => {
+    const login = await request('/api/auth/login', {
+      method: 'POST',
+      body: { email: setupPayload.email, password: setupPayload.password }
+    })
+    expect(login.status).toBe(200)
+    expect(login.body.user.email).toBe(setupPayload.email)
+    cookie = login.cookie
+    const me = await request('/api/auth/me', { cookie })
+    expect(me.status).toBe(200)
+  })
+
+  it('responde a API com headers de segurança e sem cache', async () => {
+    const health = await request('/api/health')
+    expect(health.status).toBe(200)
+    expect(health.headers.get('content-security-policy')).toContain("default-src 'none'")
+    expect(health.headers.get('cache-control')).toBe('no-store')
+    expect(health.headers.get('x-content-type-options')).toBe('nosniff')
+  })
+})
+
+describe('desafio de 52 semanas', () => {
+  it('cria o desafio com as 52 parcelas planejadas', async () => {
+    const created = await request('/api/challenges', {
+      method: 'POST',
+      cookie,
+      body: {
+        name: 'Reserva de emergência',
+        initialAmountCents: 1500,
+        startDate: '2027-01-01',
+        depositWeekday: 5
+      }
+    })
+    expect(created.status).toBe(201)
+    const challenge = created.body.challenge
+    challengeId = challenge.id
+    expect(challenge.totalCents).toBe(2067000)
+    expect(challenge.savedCents).toBe(0)
+    expect(challenge.remainingCents).toBe(2067000)
+    expect(challenge.progressPercent).toBe(0)
+    expect(challenge.completedCount).toBe(0)
+    expect(challenge.deposits).toHaveLength(52)
+    expect(challenge.deposits[0].amountCents).toBe(1500)
+    expect(challenge.deposits[0].dueDate).toBe('2027-01-01')
+    expect(challenge.deposits[51].amountCents).toBe(78000)
+    expect(challenge.nextDeposit.weekNumber).toBe(1)
+    firstDepositId = challenge.deposits[0].id
+  })
+
+  it('valida a criação no servidor', async () => {
+    const invalid = await request('/api/challenges', {
+      method: 'POST',
+      cookie,
+      body: { name: 'X', initialAmountCents: 0, startDate: '2027-02-30', depositWeekday: 9 }
+    })
+    expect(invalid.status).toBe(422)
+    expect(invalid.body.fields.name).toBeTruthy()
+    expect(invalid.body.fields.initialAmountCents).toBeTruthy()
+    expect(invalid.body.fields.startDate).toBeTruthy()
+    expect(invalid.body.fields.depositWeekday).toBeTruthy()
+  })
+
+  it('marca e desmarca depósito atualizando o progresso', async () => {
+    const marked = await request(`/api/challenges/${challengeId}/deposits/${firstDepositId}`, {
+      method: 'PATCH',
+      cookie,
+      body: { completed: true }
+    })
+    expect(marked.status).toBe(200)
+    expect(marked.body.challenge.savedCents).toBe(1500)
+    expect(marked.body.challenge.completedCount).toBe(1)
+    expect(marked.body.challenge.nextDeposit.weekNumber).toBe(2)
+    expect(marked.body.challenge.deposits[0].completedAt).toBeTruthy()
+
+    const unmarked = await request(`/api/challenges/${challengeId}/deposits/${firstDepositId}`, {
+      method: 'PATCH',
+      cookie,
+      body: { completed: false }
+    })
+    expect(unmarked.body.challenge.savedCents).toBe(0)
+    expect(unmarked.body.challenge.nextDeposit.weekNumber).toBe(1)
+
+    await request(`/api/challenges/${challengeId}/deposits/${firstDepositId}`, {
+      method: 'PATCH',
+      cookie,
+      body: { completed: true }
+    })
+  })
+
+  it('editar recalcula as parcelas preservando as semanas guardadas', async () => {
+    const edited = await request(`/api/challenges/${challengeId}`, {
+      method: 'PUT',
+      cookie,
+      body: {
+        name: 'Reserva',
+        initialAmountCents: 1000,
+        startDate: '2027-01-01',
+        depositWeekday: 5
+      }
+    })
+    expect(edited.status).toBe(200)
+    expect(edited.body.challenge.name).toBe('Reserva')
+    expect(edited.body.challenge.totalCents).toBe(1378000)
+    expect(edited.body.challenge.savedCents).toBe(1000)
+    expect(edited.body.challenge.completedCount).toBe(1)
+    expect(edited.body.challenge.deposits[51].amountCents).toBe(52000)
+    firstDepositId = edited.body.challenge.deposits[0].id
+  })
+
+  it('isola os desafios por usuário', async () => {
+    // Segundo usuário criado direto no banco: não há cadastro aberto.
+    const otherId = crypto.randomUUID()
+    const now = Date.now()
+    await testEnv.DB.prepare(
+      `INSERT INTO users (id, name, email, password_hash, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?5)`
+    )
+      .bind(otherId, 'Outra Pessoa', 'outra@example.com', await hashPassword('outra-senha-1'), now)
+      .run()
+    const token = randomToken()
+    await testEnv.DB.prepare(
+      `INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (?1, ?2, ?3, ?4)`
+    )
+      .bind(await sha256Hex(token), otherId, now + 60_000, now)
+      .run()
+    const otherCookie = `guardei_session=${token}`
+
+    const list = await request('/api/challenges', { cookie: otherCookie })
+    expect(list.status).toBe(200)
+    expect(list.body.challenges).toHaveLength(0)
+
+    const detail = await request(`/api/challenges/${challengeId}`, { cookie: otherCookie })
+    expect(detail.status).toBe(404)
+
+    const toggle = await request(`/api/challenges/${challengeId}/deposits/${firstDepositId}`, {
+      method: 'PATCH',
+      cookie: otherCookie,
+      body: { completed: false }
+    })
+    expect(toggle.status).toBe(404)
+
+    const remove = await request(`/api/challenges/${challengeId}`, {
+      method: 'DELETE',
+      cookie: otherCookie
+    })
+    expect(remove.status).toBe(404)
+  })
+
+  it('exclui o desafio do dono', async () => {
+    const removed = await request(`/api/challenges/${challengeId}`, {
+      method: 'DELETE',
+      cookie
+    })
+    expect(removed.status).toBe(200)
+    const list = await request('/api/challenges', { cookie })
+    expect(list.body.challenges).toHaveLength(0)
+    const detail = await request(`/api/challenges/${challengeId}`, { cookie })
+    expect(detail.status).toBe(404)
+  })
+})
+
+describe('limite de tentativas de login', () => {
+  it('bloqueia temporariamente após falhas repetidas', async () => {
+    await request('/api/auth/logout', { method: 'POST', body: {}, cookie })
+    // Uma falha já foi registrada no teste de senha errada; mais 4 completam 5.
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const failed = await request('/api/auth/login', {
+        method: 'POST',
+        body: { email: setupPayload.email, password: 'senha-errada-1' }
+      })
+      expect(failed.status).toBe(401)
+    }
+    const blocked = await request('/api/auth/login', {
+      method: 'POST',
+      body: { email: setupPayload.email, password: setupPayload.password }
+    })
+    expect(blocked.status).toBe(429)
+    expect(blocked.headers.get('retry-after')).toBeTruthy()
+  })
+})

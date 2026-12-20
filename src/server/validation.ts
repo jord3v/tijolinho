@@ -1,0 +1,69 @@
+import { z } from 'zod'
+import { parseDate } from '../shared/challenge'
+
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(160, 'Use no máximo 160 caracteres.')
+  .email('Informe um e-mail válido.')
+
+// Política de senha: mínimo de 8 caracteres, sem regras irritantes de
+// composição. O máximo evita abuso do custo do hash com senhas gigantes.
+export const passwordSchema = z
+  .string()
+  .min(8, 'A senha deve ter pelo menos 8 caracteres.')
+  .max(128, 'Use no máximo 128 caracteres.')
+
+export const setupSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Informe seu nome.').max(120, 'Use no máximo 120 caracteres.'),
+    email: emailSchema,
+    password: passwordSchema,
+    passwordConfirmation: z.string().max(128, 'Use no máximo 128 caracteres.')
+  })
+  .refine((data) => data.password === data.passwordConfirmation, {
+    message: 'As senhas não conferem.',
+    path: ['passwordConfirmation']
+  })
+
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, 'Informe a senha.').max(128, 'Use no máximo 128 caracteres.')
+})
+
+export const challengeSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Dê um nome ao desafio.')
+    .max(80, 'Use no máximo 80 caracteres.'),
+  // Centavos: de R$ 0,01 a R$ 10.000,00 de valor inicial.
+  initialAmountCents: z
+    .number()
+    .int('Informe um valor válido.')
+    .min(1, 'Informe um valor maior que zero.')
+    .max(1_000_000, 'O valor inicial pode ser de até R$ 10.000,00.'),
+  startDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe a data de início.')
+    .refine((value) => parseDate(value) !== null, 'Informe uma data válida.'),
+  depositWeekday: z
+    .number()
+    .int('Escolha o dia da semana do depósito.')
+    .min(0, 'Escolha o dia da semana do depósito.')
+    .max(6, 'Escolha o dia da semana do depósito.')
+})
+
+export const depositToggleSchema = z.object({
+  completed: z.boolean()
+})
+
+export function fieldErrors(error: z.ZodError): Record<string, string> {
+  const fields: Record<string, string> = {}
+  for (const issue of error.issues) {
+    const key = issue.path.join('.') || 'form'
+    if (!fields[key]) fields[key] = issue.message
+  }
+  return fields
+}

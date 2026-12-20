@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "guardei",
+  "main": "src/server/index.ts",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "none",
+    "run_worker_first": ["/*"]
+  },
+  "vars": {
+    "APP_NAME": "Guardei"
+  },
+  // O database_id abaixo é um placeholder: numa parte posterior, o botão
+  // "Deploy to Cloudflare" provisiona o D1 da instância de quem hospeda e
+  // substitui este valor. Localmente, o wrangler usa um D1 local em .wrangler/.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "guardei",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

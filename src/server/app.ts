@@ -1,0 +1,489 @@
+import { Hono, type Context, type Next } from 'hono'
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
+import { and, asc, count, desc, eq, gt, or } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/d1'
+import { hashPassword, randomToken, sha256Hex, verifyPassword } from './auth'
+import { challengeDeposits, challenges, loginAttempts, sessions, users } from './schema'
+import {
+  challengeSchema,
+  depositToggleSchema,
+  fieldErrors,
+  loginSchema,
+  setupSchema
+} from './validation'
+import { planWeeks52, weeks52Preview } from '../shared/challenge'
+import type { ChallengeDeposit, ChallengeDetail, ChallengeSummary, PublicUser } from '../shared/types'
+
+export interface Env {
+  DB: D1Database
+  ASSETS: Fetcher
+  APP_NAME?: string
+}
+
+type Db = ReturnType<typeof drizzle>
+type UserRow = typeof users.$inferSelect
+type ChallengeRow = typeof challenges.$inferSelect
+type DepositRow = typeof challengeDeposits.$inferSelect
+type AppContext = Context<{ Bindings: Env; Variables: { user: UserRow } }>
+
+const SESSION_COOKIE = 'guardei_session'
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000
+const LOGIN_WINDOW_MS = 15 * 60 * 1000
+// Bloqueio temporário: muitas falhas do mesmo e-mail+IP, ou falhas demais
+// para o mesmo e-mail vindas de qualquer IP.
+const LOGIN_MAX_FAILURES_PAIR = 5
+const LOGIN_MAX_FAILURES_EMAIL = 20
+
+function publicUser(row: UserRow): PublicUser {
+  return { id: row.id, name: row.name, email: row.email, createdAt: row.createdAt }
+}
+
+async function readJson(c: AppContext): Promise<unknown> {
+  try {
+    return await c.req.json()
+  } catch {
+    return null
+  }
+}
+
+function depositFromRow(row: DepositRow): ChallengeDeposit {
+  return {
+    id: row.id,
+    weekNumber: row.weekNumber,
+    amountCents: row.amountCents,
+    dueDate: row.dueDate,
+    completedAt: row.completedAt
+  }
+}
+
+function summarize(challenge: ChallengeRow, deposits: DepositRow[]): ChallengeSummary {
+  const totalCents = weeks52Preview(challenge.initialAmountCents).totalCents
+  const completed = deposits.filter((deposit) => deposit.completedAt !== null)
+  const savedCents = completed.reduce((sum, deposit) => sum + deposit.amountCents, 0)
+  const next = deposits.find((deposit) => deposit.completedAt === null) ?? null
+  return {
+    id: challenge.id,
+    type: 'weeks52',
+    name: challenge.name,
+    initialAmountCents: challenge.initialAmountCents,
+    startDate: challenge.startDate,
+    depositWeekday: challenge.depositWeekday,
+    totalCents,
+    savedCents,
+    remainingCents: totalCents - savedCents,
+    progressPercent: totalCents === 0 ? 0 : Math.round((savedCents / totalCents) * 1000) / 10,
+    completedCount: completed.length,
+    nextDeposit: next ? depositFromRow(next) : null,
+    createdAt: challenge.createdAt,
+    updatedAt: challenge.updatedAt
+  }
+}
+
+export function createApp() {
+  const app = new Hono<{ Bindings: Env; Variables: { user: UserRow } }>()
+  const db = (env: Env): Db => drizzle(env.DB)
+
+  // Headers de segurança e cache só na API. O HTML da SPA é servido pelos
+  // assets e não recebe esta CSP, para nunca bloquear os scripts do app.
+  app.use('/api/*', async (c, next) => {
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+      const origin = c.req.header('Origin')
+      if (origin) {
+        try {
+          if (new URL(origin).host !== new URL(c.req.url).host) {
+            return c.json({ error: 'Origem não permitida.' }, 403)
+          }
+        } catch {
+          return c.json({ error: 'Origem não permitida.' }, 403)
+        }
+      }
+    }
+    await next()
+    c.header('Cache-Control', 'no-store')
+    c.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
+    c.header('X-Content-Type-Options', 'nosniff')
+    c.header('Referrer-Policy', 'no-referrer')
+    if (new URL(c.req.url).protocol === 'https:') {
+      c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+    }
+  })
+
+  async function userCount(database: Db): Promise<number> {
+    const rows = await database.select({ value: count() }).from(users)
+    return rows[0]?.value ?? 0
+  }
+
+  async function currentUser(c: AppContext): Promise<UserRow | null> {
+    const token = getCookie(c, SESSION_COOKIE)
+    if (!token) return null
+    const tokenHash = await sha256Hex(token)
+    const rows = await db(c.env)
+      .select({ user: users, expiresAt: sessions.expiresAt })
+      .from(sessions)
+      .innerJoin(users, eq(sessions.userId, users.id))
+      .where(eq(sessions.id, tokenHash))
+      .limit(1)
+    const row = rows[0]
+    if (!row || row.expiresAt <= Date.now()) return null
+    return row.user
+  }
+
+  async function startSession(c: AppContext, database: Db, userId: string): Promise<void> {
+    const token = randomToken()
+    const now = Date.now()
+    await database.insert(sessions).values({
+      id: await sha256Hex(token),
+      userId,
+      expiresAt: now + SESSION_TTL_MS,
+      createdAt: now
+    })
+    const url = new URL(c.req.url)
+    const isLocalhost = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+    setCookie(c, SESSION_COOKIE, token, {
+      httpOnly: true,
+      // Secure sempre, exceto em localhost de desenvolvimento (HTTP).
+      secure: url.protocol === 'https:' || !isLocalhost,
+      sameSite: 'Lax',
+      path: '/',
+      maxAge: SESSION_TTL_MS / 1000
+    })
+  }
+
+  async function requireUser(c: AppContext, next: Next) {
+    const user = await currentUser(c)
+    if (!user) return c.json({ error: 'Faça login para continuar.' }, 401)
+    c.set('user', user)
+    await next()
+  }
+
+  async function ownChallenge(
+    database: Db,
+    userId: string,
+    challengeId: string
+  ): Promise<ChallengeRow | null> {
+    const rows = await database
+      .select()
+      .from(challenges)
+      .where(and(eq(challenges.id, challengeId), eq(challenges.userId, userId)))
+      .limit(1)
+    return rows[0] ?? null
+  }
+
+  async function depositsOf(database: Db, challengeId: string): Promise<DepositRow[]> {
+    return database
+      .select()
+      .from(challengeDeposits)
+      .where(eq(challengeDeposits.challengeId, challengeId))
+      .orderBy(asc(challengeDeposits.weekNumber))
+  }
+
+  // O D1 limita o número de variáveis por statement, então as 52 parcelas
+  // entram em lotes pequenos dentro do mesmo batch (transação).
+  function depositInserts(database: Db, rows: DepositRow[]) {
+    const statements = []
+    for (let index = 0; index < rows.length; index += 10) {
+      statements.push(
+        database.insert(challengeDeposits).values(rows.slice(index, index + 10))
+      )
+    }
+    return statements
+  }
+
+  app.get('/api/health', (c) => c.json({ ok: true }))
+
+  app.get('/api/bootstrap', async (c) => {
+    const database = db(c.env)
+    const [total, user] = await Promise.all([userCount(database), currentUser(c)])
+    return c.json({ setupRequired: total === 0, user: user ? publicUser(user) : null })
+  })
+
+  app.post('/api/setup', async (c) => {
+    const parsed = setupSchema.safeParse(await readJson(c))
+    if (!parsed.success) {
+      return c.json({ error: 'Confira os campos destacados.', fields: fieldErrors(parsed.error) }, 422)
+    }
+    const database = db(c.env)
+    if ((await userCount(database)) > 0) {
+      return c.json({ error: 'Esta instância já foi configurada. Faça login para continuar.' }, 409)
+    }
+    const now = Date.now()
+    const userId = crypto.randomUUID()
+    const passwordHash = await hashPassword(parsed.data.password)
+    // Insert condicional: só o primeiro setup concorrente cria o usuário.
+    const inserted = await c.env.DB.prepare(
+      `INSERT INTO users (id, name, email, password_hash, created_at, updated_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?5
+       WHERE NOT EXISTS (SELECT 1 FROM users)`
+    )
+      .bind(userId, parsed.data.name, parsed.data.email, passwordHash, now)
+      .run()
+    if (!inserted.meta.changes) {
+      return c.json({ error: 'Esta instância já foi configurada. Faça login para continuar.' }, 409)
+    }
+    await startSession(c, database, userId)
+    const rows = await database.select().from(users).where(eq(users.id, userId)).limit(1)
+    return c.json({ user: publicUser(rows[0]) }, 201)
+  })
+
+  // Hash descartável para verificar senha de e-mail inexistente com o mesmo
+  // custo de um usuário real, sem revelar pelo tempo de resposta se existe.
+  let dummyHash: Promise<string> | null = null
+
+  app.post('/api/auth/login', async (c) => {
+    const parsed = loginSchema.safeParse(await readJson(c))
+    if (!parsed.success) {
+      return c.json({ error: 'Confira os campos destacados.', fields: fieldErrors(parsed.error) }, 422)
+    }
+    const database = db(c.env)
+    if ((await userCount(database)) === 0) {
+      return c.json(
+        { error: 'Configure sua instância para criar o primeiro usuário.', setupRequired: true },
+        409
+      )
+    }
+    const { email, password } = parsed.data
+    const ipAddress = c.req.header('CF-Connecting-IP') ?? null
+    const since = Date.now() - LOGIN_WINDOW_MS
+    const pairCondition = ipAddress
+      ? and(
+          eq(loginAttempts.email, email),
+          eq(loginAttempts.ipAddress, ipAddress),
+          eq(loginAttempts.success, 0),
+          gt(loginAttempts.createdAt, since)
+        )
+      : and(
+          eq(loginAttempts.email, email),
+          eq(loginAttempts.success, 0),
+          gt(loginAttempts.createdAt, since)
+        )
+    const [pairFailures, emailFailures] = await Promise.all([
+      database.select({ value: count() }).from(loginAttempts).where(pairCondition),
+      database
+        .select({ value: count() })
+        .from(loginAttempts)
+        .where(
+          and(
+            eq(loginAttempts.email, email),
+            eq(loginAttempts.success, 0),
+            gt(loginAttempts.createdAt, since)
+          )
+        )
+    ])
+    if (
+      (pairFailures[0]?.value ?? 0) >= LOGIN_MAX_FAILURES_PAIR ||
+      (emailFailures[0]?.value ?? 0) >= LOGIN_MAX_FAILURES_EMAIL
+    ) {
+      c.header('Retry-After', String(Math.ceil(LOGIN_WINDOW_MS / 1000)))
+      return c.json({ error: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.' }, 429)
+    }
+    const rows = await database.select().from(users).where(eq(users.email, email)).limit(1)
+    const user = rows[0]
+    if (!dummyHash) dummyHash = hashPassword(randomToken())
+    const valid = await verifyPassword(password, user ? user.passwordHash : await dummyHash)
+    await database.insert(loginAttempts).values({
+      id: crypto.randomUUID(),
+      email,
+      ipAddress,
+      success: valid && user ? 1 : 0,
+      createdAt: Date.now()
+    })
+    if (!valid || !user) {
+      return c.json({ error: 'E-mail ou senha inválidos.' }, 401)
+    }
+    const now = Date.now()
+    await database
+      .update(users)
+      .set({ lastLoginAt: now, updatedAt: now })
+      .where(eq(users.id, user.id))
+    await startSession(c, database, user.id)
+    return c.json({ user: publicUser(user) })
+  })
+
+  app.post('/api/auth/logout', async (c) => {
+    const token = getCookie(c, SESSION_COOKIE)
+    if (token) {
+      await db(c.env).delete(sessions).where(eq(sessions.id, await sha256Hex(token)))
+    }
+    deleteCookie(c, SESSION_COOKIE, { path: '/' })
+    return c.json({ ok: true })
+  })
+
+  app.get('/api/auth/me', requireUser, (c) => c.json({ user: publicUser(c.get('user')) }))
+
+  app.get('/api/challenges', requireUser, async (c) => {
+    const database = db(c.env)
+    const rows = await database
+      .select()
+      .from(challenges)
+      .where(eq(challenges.userId, c.get('user').id))
+      .orderBy(desc(challenges.createdAt))
+    const summaries: ChallengeSummary[] = []
+    for (const challenge of rows) {
+      summaries.push(summarize(challenge, await depositsOf(database, challenge.id)))
+    }
+    return c.json({ challenges: summaries })
+  })
+
+  app.post('/api/challenges', requireUser, async (c) => {
+    const parsed = challengeSchema.safeParse(await readJson(c))
+    if (!parsed.success) {
+      return c.json({ error: 'Confira os campos destacados.', fields: fieldErrors(parsed.error) }, 422)
+    }
+    const database = db(c.env)
+    const now = Date.now()
+    const challenge: ChallengeRow = {
+      id: crypto.randomUUID(),
+      userId: c.get('user').id,
+      type: 'weeks52',
+      name: parsed.data.name,
+      initialAmountCents: parsed.data.initialAmountCents,
+      startDate: parsed.data.startDate,
+      depositWeekday: parsed.data.depositWeekday,
+      createdAt: now,
+      updatedAt: now
+    }
+    const planned = planWeeks52(
+      parsed.data.initialAmountCents,
+      parsed.data.startDate,
+      parsed.data.depositWeekday
+    )
+    const depositRows: DepositRow[] = planned.map((deposit) => ({
+      id: crypto.randomUUID(),
+      challengeId: challenge.id,
+      weekNumber: deposit.weekNumber,
+      amountCents: deposit.amountCents,
+      dueDate: deposit.dueDate,
+      completedAt: null,
+      createdAt: now
+    }))
+    await database.batch([
+      database.insert(challenges).values(challenge),
+      ...depositInserts(database, depositRows)
+    ])
+    const detail: ChallengeDetail = {
+      ...summarize(challenge, depositRows),
+      deposits: depositRows.map(depositFromRow)
+    }
+    return c.json({ challenge: detail }, 201)
+  })
+
+  app.get('/api/challenges/:id', requireUser, async (c) => {
+    const database = db(c.env)
+    const challenge = await ownChallenge(database, c.get('user').id, c.req.param('id') ?? '')
+    if (!challenge) return c.json({ error: 'Desafio não encontrado.' }, 404)
+    const deposits = await depositsOf(database, challenge.id)
+    const detail: ChallengeDetail = {
+      ...summarize(challenge, deposits),
+      deposits: deposits.map(depositFromRow)
+    }
+    return c.json({ challenge: detail })
+  })
+
+  app.put('/api/challenges/:id', requireUser, async (c) => {
+    const parsed = challengeSchema.safeParse(await readJson(c))
+    if (!parsed.success) {
+      return c.json({ error: 'Confira os campos destacados.', fields: fieldErrors(parsed.error) }, 422)
+    }
+    const database = db(c.env)
+    const challenge = await ownChallenge(database, c.get('user').id, c.req.param('id') ?? '')
+    if (!challenge) return c.json({ error: 'Desafio não encontrado.' }, 404)
+    const now = Date.now()
+    const existing = await depositsOf(database, challenge.id)
+    const completedByWeek = new Map(
+      existing.filter((d) => d.completedAt !== null).map((d) => [d.weekNumber, d.completedAt])
+    )
+    const planned = planWeeks52(
+      parsed.data.initialAmountCents,
+      parsed.data.startDate,
+      parsed.data.depositWeekday
+    )
+    // Regera as parcelas com os novos valores/datas, preservando quais
+    // semanas já foram guardadas.
+    await database.batch([
+      database
+        .update(challenges)
+        .set({
+          name: parsed.data.name,
+          initialAmountCents: parsed.data.initialAmountCents,
+          startDate: parsed.data.startDate,
+          depositWeekday: parsed.data.depositWeekday,
+          updatedAt: now
+        })
+        .where(and(eq(challenges.id, challenge.id), eq(challenges.userId, c.get('user').id))),
+      database.delete(challengeDeposits).where(eq(challengeDeposits.challengeId, challenge.id)),
+      ...depositInserts(
+        database,
+        planned.map((deposit) => ({
+          id: crypto.randomUUID(),
+          challengeId: challenge.id,
+          weekNumber: deposit.weekNumber,
+          amountCents: deposit.amountCents,
+          dueDate: deposit.dueDate,
+          completedAt: completedByWeek.get(deposit.weekNumber) ?? null,
+          createdAt: now
+        }))
+      )
+    ])
+    const updated = await ownChallenge(database, c.get('user').id, challenge.id)
+    const deposits = await depositsOf(database, challenge.id)
+    const detail: ChallengeDetail = {
+      ...summarize(updated ?? challenge, deposits),
+      deposits: deposits.map(depositFromRow)
+    }
+    return c.json({ challenge: detail })
+  })
+
+  app.delete('/api/challenges/:id', requireUser, async (c) => {
+    const database = db(c.env)
+    const challenge = await ownChallenge(database, c.get('user').id, c.req.param('id') ?? '')
+    if (!challenge) return c.json({ error: 'Desafio não encontrado.' }, 404)
+    await database.batch([
+      database.delete(challengeDeposits).where(eq(challengeDeposits.challengeId, challenge.id)),
+      database
+        .delete(challenges)
+        .where(and(eq(challenges.id, challenge.id), eq(challenges.userId, c.get('user').id)))
+    ])
+    return c.json({ ok: true })
+  })
+
+  app.patch('/api/challenges/:id/deposits/:depositId', requireUser, async (c) => {
+    const parsed = depositToggleSchema.safeParse(await readJson(c))
+    if (!parsed.success) {
+      return c.json({ error: 'Confira os campos destacados.', fields: fieldErrors(parsed.error) }, 422)
+    }
+    const database = db(c.env)
+    const challenge = await ownChallenge(database, c.get('user').id, c.req.param('id') ?? '')
+    if (!challenge) return c.json({ error: 'Desafio não encontrado.' }, 404)
+    const rows = await database
+      .select()
+      .from(challengeDeposits)
+      .where(
+        and(
+          eq(challengeDeposits.id, c.req.param('depositId') ?? ''),
+          eq(challengeDeposits.challengeId, challenge.id)
+        )
+      )
+      .limit(1)
+    if (!rows[0]) return c.json({ error: 'Depósito não encontrado.' }, 404)
+    await database
+      .update(challengeDeposits)
+      .set({ completedAt: parsed.data.completed ? Date.now() : null })
+      .where(eq(challengeDeposits.id, rows[0].id))
+    const deposits = await depositsOf(database, challenge.id)
+    const detail: ChallengeDetail = {
+      ...summarize(challenge, deposits),
+      deposits: deposits.map(depositFromRow)
+    }
+    return c.json({ challenge: detail })
+  })
+
+  app.notFound((c) => c.json({ error: 'Rota não encontrada.' }, 404))
+  app.onError((error, c) => {
+    console.error(error)
+    return c.json({ error: 'Erro interno. Tente novamente.' }, 500)
+  })
+
+  return app
+}
+
+export const app = createApp()

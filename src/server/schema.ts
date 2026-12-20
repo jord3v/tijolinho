@@ -1,0 +1,82 @@
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+
+export const users = sqliteTable(
+  'users',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    email: text('email').notNull().unique(),
+    passwordHash: text('password_hash').notNull(),
+    lastLoginAt: integer('last_login_at'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull()
+  },
+  (table) => [index('users_email_idx').on(table.email)]
+)
+
+// O id da sessão é o SHA-256 do token opaco enviado no cookie; o token em si
+// nunca é guardado no banco, então um vazamento do banco não entrega sessões.
+export const sessions = sqliteTable(
+  'sessions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    expiresAt: integer('expires_at').notNull(),
+    createdAt: integer('created_at').notNull()
+  },
+  (table) => [index('sessions_user_idx').on(table.userId), index('sessions_expires_idx').on(table.expiresAt)]
+)
+
+export const loginAttempts = sqliteTable(
+  'login_attempts',
+  {
+    id: text('id').primaryKey(),
+    email: text('email').notNull(),
+    ipAddress: text('ip_address'),
+    success: integer('success').notNull().default(0),
+    createdAt: integer('created_at').notNull()
+  },
+  (table) => [
+    index('login_attempts_email_created_idx').on(table.email, table.createdAt),
+    index('login_attempts_ip_created_idx').on(table.ipAddress, table.createdAt)
+  ]
+)
+
+export const challenges = sqliteTable(
+  'challenges',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: text('type').notNull().default('weeks52'),
+    name: text('name').notNull(),
+    initialAmountCents: integer('initial_amount_cents').notNull(),
+    startDate: text('start_date').notNull(),
+    depositWeekday: integer('deposit_weekday').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull()
+  },
+  (table) => [index('challenges_user_idx').on(table.userId)]
+)
+
+export const challengeDeposits = sqliteTable(
+  'challenge_deposits',
+  {
+    id: text('id').primaryKey(),
+    challengeId: text('challenge_id')
+      .notNull()
+      .references(() => challenges.id, { onDelete: 'cascade' }),
+    weekNumber: integer('week_number').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    dueDate: text('due_date').notNull(),
+    completedAt: integer('completed_at'),
+    createdAt: integer('created_at').notNull()
+  },
+  (table) => [
+    index('challenge_deposits_challenge_idx').on(table.challengeId),
+    uniqueIndex('challenge_deposits_challenge_week_idx').on(table.challengeId, table.weekNumber)
+  ]
+)
