@@ -707,6 +707,151 @@ describe('depósito em lote (seleção múltipla)', () => {
   })
 })
 
+describe('desmarcar em lote (seleção múltipla nas depositadas)', () => {
+  let undoWeeksId = ''
+  let undoDeposits: any[] = []
+
+  it('desmarca vários depósitos de uma vez', async () => {
+    const created = await request('/api/challenges', {
+      method: 'POST',
+      cookie,
+      body: {
+        type: 'weeks52',
+        name: 'Desmarcar lote',
+        initialAmountCents: 1000,
+        startDate: '2026-01-05',
+        depositWeekday: 1
+      }
+    })
+    expect(created.status).toBe(201)
+    undoWeeksId = created.body.challenge.id
+    undoDeposits = created.body.challenge.deposits
+    const ids = undoDeposits.slice(0, 4).map((d: any) => d.id)
+    const deposited = await request(`/api/challenges/${undoWeeksId}/deposits/batch`, {
+      method: 'POST',
+      cookie,
+      body: { depositIds: ids }
+    })
+    expect(deposited.status).toBe(200)
+
+    const res = await request(`/api/challenges/${undoWeeksId}/deposits/undo-batch`, {
+      method: 'POST',
+      cookie,
+      body: { depositIds: ids.slice(0, 3) }
+    })
+    expect(res.status).toBe(200)
+    expect(res.body.undone).toEqual({ count: 3, totalCents: 1000 + 2000 + 3000 })
+    const detail = await request(`/api/challenges/${undoWeeksId}`, { cookie })
+    expect(detail.body.challenge.completedCount).toBe(1)
+    expect(detail.body.challenge.savedCents).toBe(4000)
+    for (const deposit of detail.body.challenge.deposits.slice(0, 3)) {
+      expect(deposit.completedAt).toBeNull()
+    }
+    expect(detail.body.challenge.deposits[3].completedAt).not.toBeNull()
+  })
+
+  it('recusa lote com depósito já pendente sem aplicar parcial', async () => {
+    const res = await request(`/api/challenges/${undoWeeksId}/deposits/undo-batch`, {
+      method: 'POST',
+      cookie,
+      body: { depositIds: [undoDeposits[3].id, undoDeposits[4].id] }
+    })
+    expect(res.status).toBe(422)
+    const detail = await request(`/api/challenges/${undoWeeksId}`, { cookie })
+    expect(detail.body.challenge.completedCount).toBe(1)
+    expect(detail.body.challenge.deposits[3].completedAt).not.toBeNull()
+  })
+
+  it('recusa lote com ID de fora, vazio ou duplicado sem aplicar parcial', async () => {
+    const external = await request(`/api/challenges/${undoWeeksId}/deposits/undo-batch`, {
+      method: 'POST',
+      cookie,
+      body: { depositIds: [undoDeposits[3].id, 'nao-existe'] }
+    })
+    expect(external.status).toBe(422)
+    const empty = await request(`/api/challenges/${undoWeeksId}/deposits/undo-batch`, {
+      method: 'POST',
+      cookie,
+      body: { depositIds: [] }
+    })
+    expect(empty.status).toBe(422)
+    const duplicated = await request(`/api/challenges/${undoWeeksId}/deposits/undo-batch`, {
+      method: 'POST',
+      cookie,
+      body: { depositIds: [undoDeposits[3].id, undoDeposits[3].id] }
+    })
+    expect(duplicated.status).toBe(422)
+    const detail = await request(`/api/challenges/${undoWeeksId}`, { cookie })
+    expect(detail.body.challenge.deposits[3].completedAt).not.toBeNull()
+  })
+
+  it('desmarca caixinhas em lote e isola por usuário', async () => {
+    const created = await request('/api/challenges', {
+      method: 'POST',
+      cookie,
+      body: {
+        type: 'boxes',
+        name: 'Desmarcar caixinhas',
+        depositCount: 10,
+        notesCents: [500, 1000],
+        difficulty: 'medio'
+      }
+    })
+    expect(created.status).toBe(201)
+    const boxesUndoId = created.body.challenge.id
+    const boxes = created.body.challenge.deposits
+    const ids = boxes.slice(0, 4).map((d: any) => d.id)
+    await request(`/api/challenges/${boxesUndoId}/deposits/batch`, {
+      method: 'POST',
+      cookie,
+      body: { depositIds: ids }
+    })
+
+    expect(
+      (
+        await request(`/api/challenges/${boxesUndoId}/deposits/undo-batch`, {
+          method: 'POST',
+          body: { depositIds: ids }
+        })
+      ).status
+    ).toBe(401)
+
+    const otherId = crypto.randomUUID()
+    const now = Date.now()
+    await testEnv.DB.prepare(
+      `INSERT INTO users (id, name, email, password_hash, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?5)`
+    )
+      .bind(otherId, 'Sexta Pessoa', 'sexta@example.com', await hashPassword('outra-senha-5'), now)
+      .run()
+    const token = randomToken()
+    await testEnv.DB.prepare(
+      `INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (?1, ?2, ?3, ?4)`
+    )
+      .bind(await sha256Hex(token), otherId, now + 60_000, now)
+      .run()
+    expect(
+      (
+        await request(`/api/challenges/${boxesUndoId}/deposits/undo-batch`, {
+          method: 'POST',
+          cookie: `guardei_session=${token}`,
+          body: { depositIds: ids }
+        })
+      ).status
+    ).toBe(404)
+
+    const res = await request(`/api/challenges/${boxesUndoId}/deposits/undo-batch`, {
+      method: 'POST',
+      cookie,
+      body: { depositIds: ids }
+    })
+    expect(res.status).toBe(200)
+    expect(res.body.undone.count).toBe(4)
+    const detail = await request(`/api/challenges/${boxesUndoId}`, { cookie })
+    expect(detail.body.challenge.completedCount).toBe(0)
+  })
+})
+
 describe('limite de tentativas de login', () => {
   it('bloqueia temporariamente após falhas repetidas', async () => {
     await request('/api/auth/logout', { method: 'POST', body: {}, cookie })

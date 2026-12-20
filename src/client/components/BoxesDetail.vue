@@ -1,15 +1,16 @@
 <script setup lang="ts">
 // Grade das caixinhas igual à do Controle Financeiro Pessoal: só a
 // imagem real da nota (efígie, sem texto), 4 por linha no celular,
-// depositada opaca com check verde e × para desfazer.
+// depositada opaca com check verde.
 // O "Ocultar as já depositadas" é salvo por desafio (no servidor),
 // mas aplica na tela na hora: todas as caixinhas ficam montadas e
 // o filtro é só CSS (display:none nas depositadas), sem montar/
 // desmontar 200 imagens nem esperar a rede — era o delay que o
 // Jorge sentiu no celular.
-// Seleção direta: tocar numa caixinha pendente já seleciona (anel
-// azul grosso + check azul, sem opacidade — diferente da já
-// depositada) e a barra de baixo aparece para depositar 1 ou várias.
+// Seleção direta nos dois sentidos: tocar numa pendente seleciona
+// para depositar (anel azul, sem opacidade) e tocar numa depositada
+// seleciona para desmarcar (anel vermelho sobre a nota opaca); a
+// barra de baixo aparece com Depositar ou Desmarcar, 1 ou várias.
 import { computed } from 'vue'
 import type { ChallengeDeposit, ChallengeDetail } from '../../shared/types'
 import BoxItem from './BoxItem.vue'
@@ -20,7 +21,6 @@ const props = defineProps<{
   selectedIds: Set<string>
 }>()
 const emit = defineEmits<{
-  undo: [d: ChallengeDeposit]
   toggleHide: [hide: boolean]
   toggleSelect: [d: ChallengeDeposit]
 }>()
@@ -79,7 +79,6 @@ const allDoneHidden = computed(
         :deposit="d"
         :selected="selectedIds.has(d.id)"
         :just-done="justDoneIds.has(d.id)"
-        @undo="emit('undo', $event)"
         @toggle-select="emit('toggleSelect', $event)"
       />
     </div>

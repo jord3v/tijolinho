@@ -130,8 +130,14 @@ button, input, select, textarea { font: inherit; }
 .switch input:checked + .track::after { transform: translateX(1.25rem); }
 
 .toast-wrap {
-  position: fixed; right: 1rem; bottom: 1rem; z-index: 60;
+  position: fixed; right: 1rem; bottom: 1rem; z-index: 45;
   display: flex; flex-direction: column; gap: .5rem; max-width: min(24rem, calc(100vw - 2rem));
+  /* O toast nunca intercepta toque: fixo embaixo e acima do modal,
+     ele cobria o botão de confirmar e os itens de baixo da tela —
+     desmarcar outro depósito em seguida "travava" por 4 segundos
+     (a vida do toast), como o Jorge percebeu no celular. Abaixo do
+     modal (z-50) e sem pointer-events, ele só informa. */
+  pointer-events: none;
 }
 .toast {
   background: #0f172a; color: #fff; border-radius: .5rem; padding: .75rem 1rem;
@@ -312,9 +318,19 @@ body { background: var(--bg); color: var(--text); }
 .btn-danger-outline:hover:not(:disabled) { background: var(--expense-soft); }
 .btn-danger-outline:active:not(:disabled) { transform: scale(.985); }
 .btn-danger-outline:disabled { opacity: .5; cursor: not-allowed; }
+.btn-danger-cfp {
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: .5rem; background: var(--expense); padding: .5rem 1rem;
+  font-weight: 500; color: #fff; text-decoration: none; cursor: pointer;
+  border: 1px solid transparent; min-height: 2.5rem;
+  transition: background .15s, transform .12s;
+}
+.btn-danger-cfp:hover:not(:disabled) { background: #b91c1c; }
+.btn-danger-cfp:active:not(:disabled) { transform: scale(.985); }
+.btn-danger-cfp:disabled { opacity: .5; cursor: not-allowed; }
 
 .progress-fill { transition: width .9s cubic-bezier(.22,.9,.32,1); }
-.modal-sheet { animation: modal-in .22s ease both; }
+.modal-sheet { animation: modal-in .16s ease both; }
 .week-card { transition: background .4s, transform .15s; }
 .week-card.just-done { animation: just-done .6s ease both; }
 

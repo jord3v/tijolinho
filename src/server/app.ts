@@ -1,6 +1,6 @@
 import { Hono, type Context, type Next } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
-import { and, asc, count, desc, eq, gt, inArray, isNull, or } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { hashPassword, randomToken, sha256Hex, verifyPassword } from './auth'
 import { challengeDeposits, challenges, loginAttempts, sessions, users } from './schema'
@@ -9,6 +9,7 @@ import {
   challengeSchema,
   depositBatchSchema,
   depositToggleSchema,
+  depositUndoBatchSchema,
   fieldErrors,
   loginSchema,
   setupSchema
@@ -665,6 +666,60 @@ export function createApp() {
     return c.json({
       challenge: detail,
       deposited: {
+        count: selected.length,
+        totalCents: selected.reduce((sum, deposit) => sum + (deposit?.amountCents ?? 0), 0)
+      }
+    })
+  })
+
+  // Desmarcar em lote (seleção múltipla nas depositadas): tudo ou
+  // nada, espelho do depósito em lote. Todos os IDs precisam ser
+  // depósitos já feitos deste desafio do próprio usuário; se algum
+  // não for, nada é aplicado. Resposta enxuta (sem o desafio
+  // inteiro): o cliente já aplicou de forma otimista na tela.
+  app.post('/api/challenges/:id/deposits/undo-batch', requireUser, async (c) => {
+    const parsed = depositUndoBatchSchema.safeParse(await readJson(c))
+    if (!parsed.success) {
+      return c.json({ error: 'Confira os campos destacados.', fields: fieldErrors(parsed.error) }, 422)
+    }
+    const database = db(c.env)
+    const challenge = await ownChallenge(database, c.get('user').id, c.req.param('id') ?? '')
+    if (!challenge) return c.json({ error: 'Desafio não encontrado.' }, 404)
+    const existing = await depositsOf(database, challenge.id)
+    const byId = new Map(existing.map((deposit) => [deposit.id, deposit]))
+    const selected = parsed.data.depositIds.map((id) => byId.get(id))
+    if (selected.some((deposit) => !deposit)) {
+      return c.json(
+        { error: 'Algum depósito selecionado não pertence a este desafio. Atualize a página e tente de novo.' },
+        422
+      )
+    }
+    if (selected.some((deposit) => deposit?.completedAt === null)) {
+      return c.json(
+        { error: 'Algum depósito selecionado já está pendente. Atualize a página e tente de novo.' },
+        422
+      )
+    }
+    // Updates condicionais (só já feitos) em lotes de IDs dentro do
+    // mesmo batch do D1, que é transacional: ou aplica tudo, ou nada.
+    const statements = []
+    for (let index = 0; index < parsed.data.depositIds.length; index += 50) {
+      statements.push(
+        database
+          .update(challengeDeposits)
+          .set({ completedAt: null })
+          .where(
+            and(
+              eq(challengeDeposits.challengeId, challenge.id),
+              isNotNull(challengeDeposits.completedAt),
+              inArray(challengeDeposits.id, parsed.data.depositIds.slice(index, index + 50))
+            )
+          )
+      )
+    }
+    await database.batch(statements as [(typeof statements)[number], ...typeof statements])
+    return c.json({
+      undone: {
         count: selected.length,
         totalCents: selected.reduce((sum, deposit) => sum + (deposit?.amountCents ?? 0), 0)
       }
