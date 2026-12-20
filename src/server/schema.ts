@@ -53,9 +53,15 @@ export const challenges = sqliteTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     type: text('type').notNull().default('weeks52'),
     name: text('name').notNull(),
-    initialAmountCents: integer('initial_amount_cents').notNull(),
-    startDate: text('start_date').notNull(),
-    depositWeekday: integer('deposit_weekday').notNull(),
+    // 52 semanas (null nas caixinhas)
+    initialAmountCents: integer('initial_amount_cents'),
+    startDate: text('start_date'),
+    depositWeekday: integer('deposit_weekday'),
+    // Caixinhas (null nas 52 semanas)
+    depositCount: integer('deposit_count'),
+    notesCents: text('notes_cents'),
+    difficulty: text('difficulty'),
+    hideCompleted: integer('hide_completed').notNull().default(0),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull()
   },
@@ -69,9 +75,10 @@ export const challengeDeposits = sqliteTable(
     challengeId: text('challenge_id')
       .notNull()
       .references(() => challenges.id, { onDelete: 'cascade' }),
+    // Posição: semana nas 52 semanas, caixinha nas caixinhas.
     weekNumber: integer('week_number').notNull(),
     amountCents: integer('amount_cents').notNull(),
-    dueDate: text('due_date').notNull(),
+    dueDate: text('due_date'),
     completedAt: integer('completed_at'),
     createdAt: integer('created_at').notNull()
   },

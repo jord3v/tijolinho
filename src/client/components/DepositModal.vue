@@ -48,10 +48,10 @@ async function submit() {
   <Modal title="Fazer depósito" @close="emit('close')">
     <form class="space-y-4" @submit.prevent="submit">
       <p class="text-sm text-[var(--dim)]">
-        Semana {{ deposit.weekNumber }} ·
+        {{ challenge.type === 'weeks52' ? `Semana ${deposit.position}` : `Caixinha ${deposit.position}` }} ·
         <strong class="tnum text-[var(--text)]">{{ formatCents(deposit.amountCents) }}</strong>
       </p>
-      <div>
+      <div v-if="challenge.type === 'weeks52'">
         <p class="mb-1 text-xs font-medium text-[var(--dim)]">
           Composição das cédulas para depósito
         </p>

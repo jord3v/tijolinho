@@ -21,7 +21,6 @@ async function logout() {
         style="min-height: 4rem; max-width: 72rem; margin: 0 auto"
       >
         <RouterLink to="/desafios" class="brand font-bold text-slate-900 no-underline text-lg">
-          <span class="brand-coin" aria-hidden="true">R$</span>
           Guardei
         </RouterLink>
         <nav v-if="store.user" aria-label="Principal">

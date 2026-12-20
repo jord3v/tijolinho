@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { parseDate } from '../shared/challenge'
+import { NOTE_VALUES_CENTS, parseDate } from '../shared/challenge'
 
 export const emailSchema = z
   .string()
@@ -32,12 +32,15 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Informe a senha.').max(128, 'Use no máximo 128 caracteres.')
 })
 
-export const challengeSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, 'Dê um nome ao desafio.')
-    .max(80, 'Use no máximo 80 caracteres.'),
+const challengeName = z
+  .string()
+  .trim()
+  .min(2, 'Dê um nome ao desafio.')
+  .max(80, 'Use no máximo 80 caracteres.')
+
+export const weeks52ChallengeSchema = z.object({
+  type: z.literal('weeks52').default('weeks52'),
+  name: challengeName,
   // Centavos: de R$ 0,01 a R$ 10.000,00 de valor inicial.
   initialAmountCents: z
     .number()
@@ -53,6 +56,37 @@ export const challengeSchema = z.object({
     .int('Escolha o dia da semana do depósito.')
     .min(0, 'Escolha o dia da semana do depósito.')
     .max(6, 'Escolha o dia da semana do depósito.')
+})
+
+export const boxesChallengeSchema = z.object({
+  type: z.literal('boxes'),
+  name: challengeName,
+  depositCount: z
+    .number()
+    .int('Informe a quantidade de depósitos.')
+    .min(1, 'A quantidade de depósitos deve ser entre 1 e 500.')
+    .max(500, 'A quantidade de depósitos deve ser entre 1 e 500.'),
+  notesCents: z
+    .array(z.number().int())
+    .min(1, 'Selecione ao menos uma nota.')
+    .max(7, 'Selecione ao menos uma nota.')
+    .refine(
+      (notes) =>
+        notes.every((v) => (NOTE_VALUES_CENTS as readonly number[]).includes(v)) &&
+        new Set(notes).size === notes.length,
+      'Selecione ao menos uma nota.'
+    ),
+  difficulty: z.enum(['facil', 'medio', 'dificil'], {
+    message: 'Escolha o nível do desafio.'
+  })
+})
+
+// Sem "type" no corpo, vale 52 semanas (compatibilidade com clientes
+// anteriores às caixinhas).
+export const challengeSchema = z.union([boxesChallengeSchema, weeks52ChallengeSchema])
+
+export const challengePreferencesSchema = z.object({
+  hideCompleted: z.boolean()
 })
 
 export const depositToggleSchema = z.object({

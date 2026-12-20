@@ -5,13 +5,14 @@ import { drizzle } from 'drizzle-orm/d1'
 import { hashPassword, randomToken, sha256Hex, verifyPassword } from './auth'
 import { challengeDeposits, challenges, loginAttempts, sessions, users } from './schema'
 import {
+  challengePreferencesSchema,
   challengeSchema,
   depositToggleSchema,
   fieldErrors,
   loginSchema,
   setupSchema
 } from './validation'
-import { planWeeks52, weeks52Preview } from '../shared/challenge'
+import { parseNotesCents, planBoxes, planWeeks52, type Difficulty } from '../shared/challenge'
 import type { ChallengeDeposit, ChallengeDetail, ChallengeSummary, PublicUser } from '../shared/types'
 
 export interface Env {
@@ -49,7 +50,7 @@ async function readJson(c: AppContext): Promise<unknown> {
 function depositFromRow(row: DepositRow): ChallengeDeposit {
   return {
     id: row.id,
-    weekNumber: row.weekNumber,
+    position: row.weekNumber,
     amountCents: row.amountCents,
     dueDate: row.dueDate,
     completedAt: row.completedAt
@@ -57,22 +58,27 @@ function depositFromRow(row: DepositRow): ChallengeDeposit {
 }
 
 function summarize(challenge: ChallengeRow, deposits: DepositRow[]): ChallengeSummary {
-  const totalCents = weeks52Preview(challenge.initialAmountCents).totalCents
+  const totalCents = deposits.reduce((sum, deposit) => sum + deposit.amountCents, 0)
   const completed = deposits.filter((deposit) => deposit.completedAt !== null)
   const savedCents = completed.reduce((sum, deposit) => sum + deposit.amountCents, 0)
   const next = deposits.find((deposit) => deposit.completedAt === null) ?? null
   return {
     id: challenge.id,
-    type: 'weeks52',
+    type: challenge.type === 'boxes' ? 'boxes' : 'weeks52',
     name: challenge.name,
     initialAmountCents: challenge.initialAmountCents,
     startDate: challenge.startDate,
     depositWeekday: challenge.depositWeekday,
+    depositCount: challenge.depositCount,
+    notesCents: parseNotesCents(challenge.notesCents),
+    difficulty: (challenge.difficulty as Difficulty | null) ?? null,
+    hideCompleted: challenge.hideCompleted === 1,
     totalCents,
     savedCents,
     remainingCents: totalCents - savedCents,
     progressPercent: totalCents === 0 ? 0 : Math.round((savedCents / totalCents) * 1000) / 10,
     completedCount: completed.length,
+    depositsCount: deposits.length,
     nextDeposit: next ? depositFromRow(next) : null,
     createdAt: challenge.createdAt,
     updatedAt: challenge.updatedAt
@@ -331,26 +337,57 @@ export function createApp() {
     }
     const database = db(c.env)
     const now = Date.now()
-    const challenge: ChallengeRow = {
-      id: crypto.randomUUID(),
-      userId: c.get('user').id,
-      type: 'weeks52',
-      name: parsed.data.name,
-      initialAmountCents: parsed.data.initialAmountCents,
-      startDate: parsed.data.startDate,
-      depositWeekday: parsed.data.depositWeekday,
-      createdAt: now,
-      updatedAt: now
-    }
-    const planned = planWeeks52(
-      parsed.data.initialAmountCents,
-      parsed.data.startDate,
-      parsed.data.depositWeekday
-    )
+    const data = parsed.data
+    const challenge: ChallengeRow =
+      data.type === 'boxes'
+        ? {
+            id: crypto.randomUUID(),
+            userId: c.get('user').id,
+            type: 'boxes',
+            name: data.name,
+            initialAmountCents: null,
+            startDate: null,
+            depositWeekday: null,
+            depositCount: data.depositCount,
+            notesCents: JSON.stringify([...data.notesCents].sort((a, b) => a - b)),
+            difficulty: data.difficulty,
+            hideCompleted: 0,
+            createdAt: now,
+            updatedAt: now
+          }
+        : {
+            id: crypto.randomUUID(),
+            userId: c.get('user').id,
+            type: 'weeks52',
+            name: data.name,
+            initialAmountCents: data.initialAmountCents,
+            startDate: data.startDate,
+            depositWeekday: data.depositWeekday,
+            depositCount: null,
+            notesCents: null,
+            difficulty: null,
+            hideCompleted: 0,
+            createdAt: now,
+            updatedAt: now
+          }
+    const planned =
+      data.type === 'boxes'
+        ? planBoxes(data.depositCount, data.notesCents, data.difficulty).map((deposit) => ({
+            position: deposit.position,
+            amountCents: deposit.amountCents,
+            dueDate: null as string | null
+          }))
+        : planWeeks52(data.initialAmountCents, data.startDate, data.depositWeekday).map(
+            (deposit) => ({
+              position: deposit.weekNumber,
+              amountCents: deposit.amountCents,
+              dueDate: deposit.dueDate as string | null
+            })
+          )
     const depositRows: DepositRow[] = planned.map((deposit) => ({
       id: crypto.randomUUID(),
       challengeId: challenge.id,
-      weekNumber: deposit.weekNumber,
+      weekNumber: deposit.position,
       amountCents: deposit.amountCents,
       dueDate: deposit.dueDate,
       completedAt: null,
@@ -387,43 +424,108 @@ export function createApp() {
     const database = db(c.env)
     const challenge = await ownChallenge(database, c.get('user').id, c.req.param('id') ?? '')
     if (!challenge) return c.json({ error: 'Desafio não encontrado.' }, 404)
+    const data = parsed.data
+    if (data.type !== challenge.type) {
+      return c.json({ error: 'O tipo do desafio não pode mudar.' }, 422)
+    }
     const now = Date.now()
     const existing = await depositsOf(database, challenge.id)
-    const completedByWeek = new Map(
-      existing.filter((d) => d.completedAt !== null).map((d) => [d.weekNumber, d.completedAt])
-    )
-    const planned = planWeeks52(
-      parsed.data.initialAmountCents,
-      parsed.data.startDate,
-      parsed.data.depositWeekday
-    )
-    // Regera as parcelas com os novos valores/datas, preservando quais
-    // semanas já foram guardadas.
-    await database.batch([
-      database
-        .update(challenges)
-        .set({
-          name: parsed.data.name,
-          initialAmountCents: parsed.data.initialAmountCents,
-          startDate: parsed.data.startDate,
-          depositWeekday: parsed.data.depositWeekday,
-          updatedAt: now
-        })
-        .where(and(eq(challenges.id, challenge.id), eq(challenges.userId, c.get('user').id))),
-      database.delete(challengeDeposits).where(eq(challengeDeposits.challengeId, challenge.id)),
-      ...depositInserts(
-        database,
-        planned.map((deposit) => ({
+    const anyDone = existing.some((deposit) => deposit.completedAt !== null)
+
+    // Igual ao Controle: depois do primeiro depósito, só o nome muda.
+    // Sem depósito feito, mudar a configuração regenera as parcelas.
+    let regenerated: DepositRow[] | null = null
+    const set: Partial<ChallengeRow> = { name: data.name, updatedAt: now }
+    if (data.type === 'weeks52') {
+      const changed =
+        data.initialAmountCents !== challenge.initialAmountCents ||
+        data.startDate !== challenge.startDate ||
+        data.depositWeekday !== challenge.depositWeekday
+      if (changed) {
+        if (anyDone) {
+          return c.json(
+            { error: 'Este desafio já tem depósitos feitos; o valor inicial e a data não podem mais mudar.' },
+            422
+          )
+        }
+        set.initialAmountCents = data.initialAmountCents
+        set.startDate = data.startDate
+        set.depositWeekday = data.depositWeekday
+        regenerated = planWeeks52(data.initialAmountCents, data.startDate, data.depositWeekday).map(
+          (deposit) => ({
+            id: crypto.randomUUID(),
+            challengeId: challenge.id,
+            weekNumber: deposit.weekNumber,
+            amountCents: deposit.amountCents,
+            dueDate: deposit.dueDate,
+            completedAt: null,
+            createdAt: now
+          })
+        )
+      }
+    } else {
+      const notes = [...data.notesCents].sort((a, b) => a - b)
+      const changed =
+        data.depositCount !== challenge.depositCount ||
+        JSON.stringify(notes) !== JSON.stringify(parseNotesCents(challenge.notesCents)) ||
+        data.difficulty !== challenge.difficulty
+      if (changed) {
+        if (anyDone) {
+          return c.json(
+            { error: 'Este desafio já tem depósitos feitos; quantidade, notas e nível não podem mais mudar.' },
+            422
+          )
+        }
+        set.depositCount = data.depositCount
+        set.notesCents = JSON.stringify(notes)
+        set.difficulty = data.difficulty
+        regenerated = planBoxes(data.depositCount, notes, data.difficulty).map((deposit) => ({
           id: crypto.randomUUID(),
           challengeId: challenge.id,
-          weekNumber: deposit.weekNumber,
+          weekNumber: deposit.position,
           amountCents: deposit.amountCents,
-          dueDate: deposit.dueDate,
-          completedAt: completedByWeek.get(deposit.weekNumber) ?? null,
+          dueDate: null,
+          completedAt: null,
           createdAt: now
         }))
-      )
-    ])
+      }
+    }
+
+    const update = database
+      .update(challenges)
+      .set(set)
+      .where(and(eq(challenges.id, challenge.id), eq(challenges.userId, c.get('user').id)))
+    if (regenerated) {
+      await database.batch([
+        update,
+        database.delete(challengeDeposits).where(eq(challengeDeposits.challengeId, challenge.id)),
+        ...depositInserts(database, regenerated)
+      ])
+    } else {
+      await update
+    }
+    const updated = await ownChallenge(database, c.get('user').id, challenge.id)
+    const deposits = await depositsOf(database, challenge.id)
+    const detail: ChallengeDetail = {
+      ...summarize(updated ?? challenge, deposits),
+      deposits: deposits.map(depositFromRow)
+    }
+    return c.json({ challenge: detail })
+  })
+
+  // Preferência "Ocultar as já depositadas", salva por desafio.
+  app.patch('/api/challenges/:id/preferences', requireUser, async (c) => {
+    const parsed = challengePreferencesSchema.safeParse(await readJson(c))
+    if (!parsed.success) {
+      return c.json({ error: 'Confira os campos destacados.', fields: fieldErrors(parsed.error) }, 422)
+    }
+    const database = db(c.env)
+    const challenge = await ownChallenge(database, c.get('user').id, c.req.param('id') ?? '')
+    if (!challenge) return c.json({ error: 'Desafio não encontrado.' }, 404)
+    await database
+      .update(challenges)
+      .set({ hideCompleted: parsed.data.hideCompleted ? 1 : 0, updatedAt: Date.now() })
+      .where(and(eq(challenges.id, challenge.id), eq(challenges.userId, c.get('user').id)))
     const updated = await ownChallenge(database, c.get('user').id, challenge.id)
     const deposits = await depositsOf(database, challenge.id)
     const detail: ChallengeDetail = {

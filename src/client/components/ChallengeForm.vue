@@ -1,18 +1,26 @@
 <script setup lang="ts">
-// Formulário do desafio de 52 semanas igual ao do Controle Financeiro
-// Pessoal (modal, nome + valor da semana 1 + data inicial, prévia do
-// total, trava depois do primeiro depósito, excluir dentro do editar).
-// Adaptações do Guardei: sem conta do desafio (não há contas aqui),
-// máscara de R$ e erro embaixo do campo, como no restante do app.
+// Formulário de desafio igual ao do Controle Financeiro Pessoal (modal,
+// seletor de tipo ao criar, 52 semanas e caixinhas, trava depois do
+// primeiro depósito, excluir dentro do editar). Adaptações do Guardei:
+// sem conta do desafio (não há contas aqui), máscara de R$ e erro
+// embaixo do campo, como no restante do app.
 import { computed, reactive, ref } from 'vue'
 import { api, ApiError } from '../api'
 import { useAppStore } from '../stores/app'
 import { centsToMask, focusFirstInvalid, formatCents, maskMoney, moneyToCents, todayIso } from '../utils'
-import { parseDate } from '../../shared/challenge'
+import {
+  DIFFICULTY_DESCRIPTIONS,
+  DIFFICULTY_LABELS,
+  NOTE_VALUES_CENTS,
+  parseDate,
+  type ChallengeType,
+  type Difficulty
+} from '../../shared/challenge'
 import type { ChallengeDetail, ChallengeSummary } from '../../shared/types'
+import { NOTE_IMAGES } from '../notes'
 import Modal from './Modal.vue'
 
-const props = defineProps<{ challenge?: ChallengeSummary }>()
+const props = defineProps<{ challenge?: ChallengeSummary; initialType?: ChallengeType }>()
 const emit = defineEmits<{
   done: [challenge: ChallengeDetail]
   deleted: []
@@ -23,18 +31,34 @@ const store = useAppStore()
 const editing = computed(() => props.challenge != null)
 const locked = computed(() => editing.value && (props.challenge?.completedCount ?? 0) > 0)
 const name = ref(props.challenge?.name ?? '')
+const type = ref<ChallengeType>(props.challenge?.type ?? props.initialType ?? 'weeks52')
 const baseAmount = ref(
-  props.challenge ? centsToMask(props.challenge.initialAmountCents) : ''
+  props.challenge?.initialAmountCents != null
+    ? centsToMask(props.challenge.initialAmountCents)
+    : ''
 )
 const startDate = ref(props.challenge?.startDate ?? todayIso())
+const count = ref(props.challenge?.depositCount ?? 100)
+const notes = ref<number[]>(
+  props.challenge?.notesCents?.length ? [...props.challenge.notesCents] : [...NOTE_VALUES_CENTS]
+)
+const difficulty = ref<Difficulty>(props.challenge?.difficulty ?? 'medio')
 const errors = reactive<Record<string, string>>({})
 const pending = ref(false)
 const confirmingDelete = ref(false)
 
 const baseCents = computed(() => moneyToCents(baseAmount.value))
 const previewTotal = computed(() =>
-  baseCents.value > 0 ? (baseCents.value * 52 * 53) / 2 : null
+  type.value === 'weeks52' && baseCents.value > 0 ? (baseCents.value * 52 * 53) / 2 : null
 )
+
+function toggleNote(value: number) {
+  if (locked.value) return
+  notes.value = notes.value.includes(value)
+    ? notes.value.filter((n) => n !== value)
+    : [...notes.value, value]
+  delete errors.notesCents
+}
 
 function onAmountInput(event: Event) {
   const input = event.target as HTMLInputElement
@@ -46,36 +70,58 @@ function onAmountInput(event: Event) {
 async function submit() {
   for (const key of Object.keys(errors)) delete errors[key]
   if (!name.value.trim()) errors.name = 'Informe o nome do desafio.'
-  if (baseCents.value <= 0) {
-    errors.initialAmountCents = 'Informe o valor do depósito da semana 1, maior que zero.'
-  } else if (baseCents.value > 1_000_000) {
-    errors.initialAmountCents = 'O valor da semana 1 pode ser de até R$ 10.000,00.'
-  }
-  const start = parseDate(startDate.value)
-  if (!start) errors.startDate = 'Informe a data inicial do desafio.'
-  if (Object.keys(errors).length) {
-    focusFirstInvalid()
-    return
-  }
-
-  pending.value = true
-  try {
-    // Igual ao Controle: o depósito cai sempre 7 dias depois do
-    // anterior, a partir da data inicial. Travado (já há depósito),
-    // só o nome muda: os demais valores vão como já estavam.
-    const payload = locked.value
+  let payload: Record<string, unknown>
+  if (type.value === 'weeks52') {
+    if (baseCents.value <= 0) {
+      errors.initialAmountCents = 'Informe o valor do depósito da semana 1, maior que zero.'
+    } else if (baseCents.value > 1_000_000) {
+      errors.initialAmountCents = 'O valor da semana 1 pode ser de até R$ 10.000,00.'
+    }
+    const start = parseDate(startDate.value)
+    if (!start) errors.startDate = 'Informe a data inicial do desafio.'
+    if (Object.keys(errors).length) return focusFirstInvalid()
+    // Igual ao Controle: depósito a cada 7 dias da data inicial.
+    // Travado, só o nome muda: os demais valores vão como já estavam.
+    payload = locked.value
       ? {
+          type: 'weeks52',
           name: name.value.trim(),
           initialAmountCents: props.challenge!.initialAmountCents,
           startDate: props.challenge!.startDate,
           depositWeekday: props.challenge!.depositWeekday
         }
       : {
+          type: 'weeks52',
           name: name.value.trim(),
           initialAmountCents: baseCents.value,
           startDate: startDate.value,
           depositWeekday: start!.getUTCDay()
         }
+  } else {
+    if (!Number.isInteger(count.value) || count.value < 1 || count.value > 500) {
+      errors.depositCount = 'A quantidade de depósitos deve ser entre 1 e 500.'
+    }
+    if (notes.value.length === 0) errors.notesCents = 'Selecione ao menos uma nota.'
+    if (Object.keys(errors).length) return focusFirstInvalid()
+    payload = locked.value
+      ? {
+          type: 'boxes',
+          name: name.value.trim(),
+          depositCount: props.challenge!.depositCount,
+          notesCents: props.challenge!.notesCents,
+          difficulty: props.challenge!.difficulty
+        }
+      : {
+          type: 'boxes',
+          name: name.value.trim(),
+          depositCount: count.value,
+          notesCents: [...notes.value].sort((a, b) => a - b),
+          difficulty: difficulty.value
+        }
+  }
+
+  pending.value = true
+  try {
     const data = editing.value
       ? await api<{ challenge: ChallengeDetail }>(`/api/challenges/${props.challenge!.id}`, {
           method: 'PUT',
@@ -137,6 +183,40 @@ async function remove() {
       <p v-if="errors.name" class="field-error">{{ errors.name }}</p>
     </div>
 
+    <div v-if="!editing">
+      <span class="cfp-label">Tipo de desafio</span>
+      <div class="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de desafio">
+        <button
+          type="button"
+          :aria-pressed="type === 'weeks52'"
+          class="rounded-lg border px-3 py-2 text-left"
+          :style="
+            type === 'weeks52'
+              ? { background: 'var(--accent-soft)', borderColor: 'var(--accent)', color: 'var(--accent)' }
+              : { borderColor: 'var(--border)', color: 'var(--dim)' }
+          "
+          @click="type = 'weeks52'"
+        >
+          <span class="block font-medium">52 semanas</span>
+          <span class="block text-xs">Depósito semanal que cresce toda semana</span>
+        </button>
+        <button
+          type="button"
+          :aria-pressed="type === 'boxes'"
+          class="rounded-lg border px-3 py-2 text-left"
+          :style="
+            type === 'boxes'
+              ? { background: 'var(--accent-soft)', borderColor: 'var(--accent)', color: 'var(--accent)' }
+              : { borderColor: 'var(--border)', color: 'var(--dim)' }
+          "
+          @click="type = 'boxes'"
+        >
+          <span class="block font-medium">Caixinhas</span>
+          <span class="block text-xs">Depósitos com valores sorteados de notas</span>
+        </button>
+      </div>
+    </div>
+
     <p
       v-if="locked"
       class="rounded-lg bg-[var(--warn-soft)] px-3 py-2 text-sm text-[var(--warn)]"
@@ -144,47 +224,128 @@ async function remove() {
       Já há depósitos feitos neste desafio — por aqui, só o nome pode mudar.
     </p>
 
-    <div class="grid grid-cols-2 gap-3">
+    <template v-if="type === 'weeks52'">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="cfp-label" for="ch-base">Valor da semana 1 (R$)</label>
+          <input
+            id="ch-base"
+            :value="baseAmount"
+            class="cfp-input"
+            type="text"
+            inputmode="numeric"
+            maxlength="13"
+            placeholder="R$ 0,00"
+            :disabled="locked"
+            :aria-invalid="Boolean(errors.initialAmountCents)"
+            @input="onAmountInput"
+          />
+          <p v-if="errors.initialAmountCents" class="field-error">
+            {{ errors.initialAmountCents }}
+          </p>
+        </div>
+        <div>
+          <label class="cfp-label" for="ch-start">Data inicial</label>
+          <input
+            id="ch-start"
+            v-model="startDate"
+            class="cfp-input"
+            type="date"
+            maxlength="10"
+            :disabled="locked"
+            required
+            :aria-invalid="Boolean(errors.startDate)"
+            @input="delete errors.startDate"
+          />
+          <p v-if="errors.startDate" class="field-error">{{ errors.startDate }}</p>
+        </div>
+      </div>
+      <p class="text-xs text-[var(--dim)]">
+        Toda semana o valor sobe: semana 1 é o valor informado, semana 2 é o dobro, e assim por
+        diante, sempre 7 dias depois da anterior.<template v-if="previewTotal != null">
+          No fim, você terá guardado {{ formatCents(previewTotal) }}.</template
+        >
+      </p>
+    </template>
+
+    <template v-else>
       <div>
-        <label class="cfp-label" for="ch-base">Valor da semana 1 (R$)</label>
+        <label class="cfp-label" for="ch-count">Quantidade de depósitos (caixinhas)</label>
         <input
-          id="ch-base"
-          :value="baseAmount"
+          id="ch-count"
+          v-model.number="count"
           class="cfp-input"
-          type="text"
+          type="number"
           inputmode="numeric"
-          maxlength="13"
-          placeholder="R$ 0,00"
+          min="1"
+          max="500"
+          maxlength="3"
           :disabled="locked"
-          :aria-invalid="Boolean(errors.initialAmountCents)"
-          @input="onAmountInput"
+          :aria-invalid="Boolean(errors.depositCount)"
+          @input="delete errors.depositCount"
         />
-        <p v-if="errors.initialAmountCents" class="field-error">
-          {{ errors.initialAmountCents }}
-        </p>
+        <p v-if="errors.depositCount" class="field-error">{{ errors.depositCount }}</p>
       </div>
-      <div>
-        <label class="cfp-label" for="ch-start">Data inicial</label>
-        <input
-          id="ch-start"
-          v-model="startDate"
-          class="cfp-input"
-          type="date"
-          maxlength="10"
-          :disabled="locked"
-          required
-          :aria-invalid="Boolean(errors.startDate)"
-          @input="delete errors.startDate"
-        />
-        <p v-if="errors.startDate" class="field-error">{{ errors.startDate }}</p>
-      </div>
-    </div>
-    <p class="text-xs text-[var(--dim)]">
-      Toda semana o valor sobe: semana 1 é o valor informado, semana 2 é o dobro, e assim por
-      diante, sempre 7 dias depois da anterior.<template v-if="previewTotal != null">
-        No fim, você terá guardado {{ formatCents(previewTotal) }}.</template
-      >
-    </p>
+      <fieldset :disabled="locked">
+        <legend class="cfp-label">Notas que podem ser sorteadas</legend>
+        <div class="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          <button
+            v-for="value in NOTE_VALUES_CENTS"
+            :key="value"
+            type="button"
+            :aria-pressed="notes.includes(value)"
+            :aria-label="`Nota de ${formatCents(value)}`"
+            class="overflow-hidden rounded-lg border text-center"
+            :style="
+              notes.includes(value)
+                ? { background: 'var(--accent-soft)', borderColor: 'var(--accent)', color: 'var(--accent)' }
+                : { borderColor: 'var(--border)', color: 'var(--dim)', opacity: 0.55 }
+            "
+            @click="toggleNote(value)"
+          >
+            <img
+              :src="NOTE_IMAGES[value]"
+              alt=""
+              loading="lazy"
+              class="block aspect-[577/336] w-full object-cover"
+            />
+            <span class="block px-2 py-1 text-sm font-medium">{{ formatCents(value) }}</span>
+          </button>
+        </div>
+        <p v-if="errors.notesCents" class="field-error">{{ errors.notesCents }}</p>
+      </fieldset>
+      <fieldset :disabled="locked">
+        <legend class="cfp-label">Nível</legend>
+        <div class="space-y-2">
+          <label
+            v-for="d in (Object.keys(DIFFICULTY_LABELS) as Difficulty[])"
+            :key="d"
+            class="flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--border)] px-3 py-2"
+            :style="
+              difficulty === d
+                ? { background: 'var(--accent-soft)', borderColor: 'var(--accent)' }
+                : undefined
+            "
+          >
+            <input
+              v-model="difficulty"
+              type="radio"
+              name="ch-difficulty"
+              :value="d"
+              class="mt-1"
+            />
+            <span>
+              <span class="block text-sm font-medium text-[var(--text)]">
+                {{ DIFFICULTY_LABELS[d] }}
+              </span>
+              <span class="block text-xs text-[var(--dim)]">
+                {{ DIFFICULTY_DESCRIPTIONS[d] }}
+              </span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
+    </template>
 
     <p v-if="!editing" class="text-xs text-[var(--dim)]">
       O dinheiro fica guardado no seu banco — o Guardei só registra cada depósito e incentiva

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Detalhe do desafio igual ao do Controle Financeiro Pessoal:
-// "Todos os desafios", cartão de cabeçalho com progresso e as semanas
-// agrupadas por mês em cartões com a composição em cédulas,
-// Depositar/Desfazer e "atrasado". A celebração do Guardei! entra
-// como complemento ao confirmar o depósito.
+// "Todos os desafios", cartão de cabeçalho com progresso; 52 semanas
+// agrupadas por mês com composição em cédulas e "atrasado";
+// caixinhas em grade de notas com ocultar as depositadas. Ao
+// confirmar o depósito, feedback discreto (check fino), sem festa.
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '../api'
@@ -15,7 +15,9 @@ import ChallengeForm from '../components/ChallengeForm.vue'
 import DepositModal from '../components/DepositModal.vue'
 import NoteGroup from '../components/NoteGroup.vue'
 import ProgressBar from '../components/ProgressBar.vue'
-import Celebration from '../components/Celebration.vue'
+import BoxesDetail from '../components/BoxesDetail.vue'
+import DepositFeedback from '../components/DepositFeedback.vue'
+import { DIFFICULTY_LABELS } from '../../shared/challenge'
 
 const route = useRoute()
 const router = useRouter()
@@ -25,16 +27,15 @@ const loading = ref(true)
 const depositTarget = ref<ChallengeDeposit | null>(null)
 const undoPending = ref(false)
 const editing = ref(route.name === 'challenge-edit')
-const celebration = ref<{ amountCents: number; weekNumber: number; milestone: number | null } | null>(
-  null
-)
+const feedback = ref<{ amountCents: number; label: string; milestone: number | null } | null>(null)
 const justDoneId = ref<string | null>(null)
-let celebrationTimer: ReturnType<typeof setTimeout> | undefined
+let feedbackTimer: ReturnType<typeof setTimeout> | undefined
 const today = todayIso()
 
 const groups = computed(() => {
   const map = new Map<string, { label: string; deposits: ChallengeDeposit[] }>()
   for (const deposit of challenge.value?.deposits ?? []) {
+    if (!deposit.dueDate) continue
     const key = deposit.dueDate.slice(0, 7)
     const [year = '0', month = '0'] = key.split('-')
     const entry = map.get(key) ?? { label: monthLabel(Number(year), Number(month)), deposits: [] }
@@ -57,7 +58,31 @@ onMounted(async () => {
 })
 
 function isLate(deposit: ChallengeDeposit): boolean {
-  return deposit.completedAt === null && deposit.dueDate < today
+  return deposit.completedAt === null && deposit.dueDate !== null && deposit.dueDate < today
+}
+
+const challengeMeta = computed(() => {
+  const c = challenge.value
+  if (!c) return ''
+  if (c.type === 'weeks52') {
+    return `Semana 1 de ${formatCents(c.initialAmountCents ?? 0)} · início em ${formatDateBr(c.startDate ?? '')}`
+  }
+  return `${c.depositCount ?? c.deposits.length} caixinhas · notas de ${c.notesCents
+    .map((v) => formatCents(v))
+    .join(', ')} · nível ${DIFFICULTY_LABELS[c.difficulty ?? 'medio']}`
+})
+
+async function onToggleHide(hide: boolean) {
+  if (!challenge.value) return
+  try {
+    const data = await api<{ challenge: ChallengeDetail }>(
+      `/api/challenges/${challenge.value.id}/preferences`,
+      { method: 'PATCH', body: JSON.stringify({ hideCompleted: hide }) }
+    )
+    challenge.value = data.challenge
+  } catch (error) {
+    store.toast(error instanceof Error ? error.message : 'Não foi possível salvar.', true)
+  }
 }
 
 function onDepositDone(updated: ChallengeDetail) {
@@ -70,16 +95,18 @@ function onDepositDone(updated: ChallengeDetail) {
       [25, 50, 75, 100].find(
         (mark) => percentBefore < mark && updated.progressPercent >= mark
       ) ?? null
-    celebration.value = { amountCents: deposit.amountCents, weekNumber: deposit.weekNumber, milestone }
+    feedback.value = {
+      amountCents: deposit.amountCents,
+      label:
+        updated.type === 'weeks52' ? `Semana ${deposit.position}` : `Caixinha ${deposit.position}`,
+      milestone
+    }
     justDoneId.value = deposit.id
-    clearTimeout(celebrationTimer)
-    celebrationTimer = setTimeout(
-      () => {
-        celebration.value = null
-        justDoneId.value = null
-      },
-      milestone ? 2800 : 1900
-    )
+    clearTimeout(feedbackTimer)
+    feedbackTimer = setTimeout(() => {
+      feedback.value = null
+      justDoneId.value = null
+    }, 2200)
   }
 }
 
@@ -154,10 +181,7 @@ async function onDeleted() {
             <h3 class="font-display text-lg font-bold break-words text-[var(--text)]">
               {{ challenge.name }}
             </h3>
-            <p class="mt-0.5 text-xs break-words text-[var(--dim)]">
-              Semana 1 de {{ formatCents(challenge.initialAmountCents) }} · início em
-              {{ formatDateBr(challenge.startDate) }}
-            </p>
+            <p class="mt-0.5 text-xs break-words text-[var(--dim)]">{{ challengeMeta }}</p>
           </div>
           <div class="flex shrink-0 items-center gap-2">
             <span
@@ -200,8 +224,18 @@ async function onDeleted() {
         </div>
       </section>
 
+      <BoxesDetail
+        v-if="challenge.type === 'boxes'"
+        :challenge="challenge"
+        :undo-pending="undoPending"
+        :just-done-id="justDoneId"
+        @deposit="depositTarget = $event"
+        @undo="onUndo"
+        @toggle-hide="onToggleHide"
+      />
+
       <section
-        v-for="group in groups"
+        v-for="group in challenge.type === 'weeks52' ? groups : []"
         :key="group.label"
         class="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-2"
       >
@@ -232,7 +266,7 @@ async function onDeleted() {
           >
             <span class="flex items-center justify-between gap-1">
               <span class="text-[11px] font-medium text-[var(--dim)]">
-                Sem. {{ deposit.weekNumber }}
+                Sem. {{ deposit.position }}
               </span>
               <svg
                 v-if="deposit.completedAt !== null"
@@ -258,7 +292,7 @@ async function onDeleted() {
               class="mt-1 block text-[10px]"
               :style="{ color: isLate(deposit) ? 'var(--warn)' : 'var(--dim)' }"
             >
-              {{ formatDateBr(deposit.dueDate).slice(0, 5) }}{{ isLate(deposit) ? ' · atrasado' : '' }}
+              {{ formatDateBr(deposit.dueDate ?? '').slice(0, 5) }}{{ isLate(deposit) ? ' · atrasado' : '' }}
             </span>
             <span class="mt-1.5 block">
               <button
@@ -300,11 +334,11 @@ async function onDeleted() {
         />
       </Modal>
 
-      <Celebration
-        v-if="celebration"
-        :amount-cents="celebration.amountCents"
-        :week-number="celebration.weekNumber"
-        :milestone="celebration.milestone"
+      <DepositFeedback
+        v-if="feedback"
+        :amount-cents="feedback.amountCents"
+        :label="feedback.label"
+        :milestone="feedback.milestone"
       />
     </div>
   </main>

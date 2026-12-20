@@ -1,3 +1,7 @@
+import type { ChallengeType, Difficulty } from './challenge'
+
+export type { ChallengeType, Difficulty }
+
 export interface PublicUser {
   id: string
   name: string
@@ -7,24 +11,34 @@ export interface PublicUser {
 
 export interface ChallengeDeposit {
   id: string
-  weekNumber: number
+  /** Posição no desafio: semana (52 semanas) ou caixinha (caixinhas). */
+  position: number
   amountCents: number
-  dueDate: string
+  /** Data planejada; caixinhas não têm data, é null. */
+  dueDate: string | null
   completedAt: number | null
 }
 
 export interface ChallengeSummary {
   id: string
-  type: 'weeks52'
+  type: ChallengeType
   name: string
-  initialAmountCents: number
-  startDate: string
-  depositWeekday: number
+  // 52 semanas (null nas caixinhas)
+  initialAmountCents: number | null
+  startDate: string | null
+  depositWeekday: number | null
+  // Caixinhas (null nas 52 semanas)
+  depositCount: number | null
+  notesCents: number[]
+  difficulty: Difficulty | null
+  /** Ocultar as caixinhas já depositadas (preferência salva por desafio). */
+  hideCompleted: boolean
   totalCents: number
   savedCents: number
   remainingCents: number
   progressPercent: number
   completedCount: number
+  depositsCount: number
   nextDeposit: ChallengeDeposit | null
   createdAt: number
   updatedAt: number

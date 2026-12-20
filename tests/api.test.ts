@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
 import { app, type Env } from '../src/server/app'
 import { hashPassword, randomToken, sha256Hex } from '../src/server/auth'
-import { firstDueDate, planWeeks52, weeks52Preview } from '../src/shared/challenge'
+import { drawNoteCents, firstDueDate, planBoxes, planWeeks52, weeks52Preview } from '../src/shared/challenge'
 
 const testEnv = env as unknown as Env
 const ctx = {
@@ -178,7 +178,7 @@ describe('desafio de 52 semanas', () => {
     expect(challenge.deposits[0].amountCents).toBe(1500)
     expect(challenge.deposits[0].dueDate).toBe('2027-01-01')
     expect(challenge.deposits[51].amountCents).toBe(78000)
-    expect(challenge.nextDeposit.weekNumber).toBe(1)
+    expect(challenge.nextDeposit.position).toBe(1)
     firstDepositId = challenge.deposits[0].id
   })
 
@@ -204,7 +204,7 @@ describe('desafio de 52 semanas', () => {
     expect(marked.status).toBe(200)
     expect(marked.body.challenge.savedCents).toBe(1500)
     expect(marked.body.challenge.completedCount).toBe(1)
-    expect(marked.body.challenge.nextDeposit.weekNumber).toBe(2)
+    expect(marked.body.challenge.nextDeposit.position).toBe(2)
     expect(marked.body.challenge.deposits[0].completedAt).toBe(Date.parse('2026-12-19T12:00:00Z'))
 
     const unmarked = await request(`/api/challenges/${challengeId}/deposits/${firstDepositId}`, {
@@ -213,7 +213,7 @@ describe('desafio de 52 semanas', () => {
       body: { completed: false }
     })
     expect(unmarked.body.challenge.savedCents).toBe(0)
-    expect(unmarked.body.challenge.nextDeposit.weekNumber).toBe(1)
+    expect(unmarked.body.challenge.nextDeposit.position).toBe(1)
 
     await request(`/api/challenges/${challengeId}/deposits/${firstDepositId}`, {
       method: 'PATCH',
@@ -222,8 +222,8 @@ describe('desafio de 52 semanas', () => {
     })
   })
 
-  it('editar recalcula as parcelas preservando as semanas guardadas', async () => {
-    const edited = await request(`/api/challenges/${challengeId}`, {
+  it('depois do primeiro depósito, só o nome pode mudar (trava do Controle)', async () => {
+    const lockedEdit = await request(`/api/challenges/${challengeId}`, {
       method: 'PUT',
       cookie,
       body: {
@@ -233,13 +233,23 @@ describe('desafio de 52 semanas', () => {
         depositWeekday: 5
       }
     })
-    expect(edited.status).toBe(200)
-    expect(edited.body.challenge.name).toBe('Reserva')
-    expect(edited.body.challenge.totalCents).toBe(1378000)
-    expect(edited.body.challenge.savedCents).toBe(1000)
-    expect(edited.body.challenge.completedCount).toBe(1)
-    expect(edited.body.challenge.deposits[51].amountCents).toBe(52000)
-    firstDepositId = edited.body.challenge.deposits[0].id
+    expect(lockedEdit.status).toBe(422)
+
+    const renamed = await request(`/api/challenges/${challengeId}`, {
+      method: 'PUT',
+      cookie,
+      body: {
+        name: 'Reserva',
+        initialAmountCents: 1500,
+        startDate: '2027-01-01',
+        depositWeekday: 5
+      }
+    })
+    expect(renamed.status).toBe(200)
+    expect(renamed.body.challenge.name).toBe('Reserva')
+    expect(renamed.body.challenge.totalCents).toBe(2067000)
+    expect(renamed.body.challenge.savedCents).toBe(1500)
+    expect(renamed.body.challenge.completedCount).toBe(1)
   })
 
   it('isola os desafios por usuário', async () => {
@@ -291,6 +301,201 @@ describe('desafio de 52 semanas', () => {
     expect(list.body.challenges).toHaveLength(0)
     const detail = await request(`/api/challenges/${challengeId}`, { cookie })
     expect(detail.status).toBe(404)
+  })
+})
+
+describe('regras das caixinhas', () => {
+  it('sorteia só notas selecionadas, com os pesos do Controle', () => {
+    const notes = [200, 500, 1000]
+    // Fácil: pesos 9, 4, 1 (quadrado da posição a partir da menor).
+    expect(drawNoteCents(notes, 'facil', () => 0)).toBe(200)
+    expect(drawNoteCents(notes, 'facil', () => 0.7)).toBe(500)
+    expect(drawNoteCents(notes, 'facil', () => 0.99)).toBe(1000)
+    // Médio: pesos 3, 2, 1.
+    expect(drawNoteCents(notes, 'medio', () => 0.4)).toBe(200)
+    expect(drawNoteCents(notes, 'medio', () => 0.6)).toBe(500)
+    expect(drawNoteCents(notes, 'medio', () => 0.99)).toBe(1000)
+    // Difícil: pesos iguais.
+    expect(drawNoteCents(notes, 'dificil', () => 0.1)).toBe(200)
+    expect(drawNoteCents(notes, 'dificil', () => 0.5)).toBe(500)
+    expect(drawNoteCents(notes, 'dificil', () => 0.9)).toBe(1000)
+    const planned = planBoxes(50, [500, 200], 'medio')
+    expect(planned).toHaveLength(50)
+    expect(planned.every((d) => [200, 500].includes(d.amountCents))).toBe(true)
+    expect(planned.map((d) => d.position)).toEqual(
+      Array.from({ length: 50 }, (_, i) => i + 1)
+    )
+  })
+})
+
+describe('desafio de caixinhas', () => {
+  let boxesId = ''
+  let boxDepositId = ''
+
+  it('cria caixinhas sorteando só das notas escolhidas', async () => {
+    const created = await request('/api/challenges', {
+      method: 'POST',
+      cookie,
+      body: {
+        type: 'boxes',
+        name: 'Caixinhas da viagem',
+        depositCount: 40,
+        notesCents: [2000, 200, 500],
+        difficulty: 'facil'
+      }
+    })
+    expect(created.status).toBe(201)
+    const challenge = created.body.challenge
+    boxesId = challenge.id
+    expect(challenge.type).toBe('boxes')
+    expect(challenge.depositCount).toBe(40)
+    expect(challenge.notesCents).toEqual([200, 500, 2000])
+    expect(challenge.difficulty).toBe('facil')
+    expect(challenge.hideCompleted).toBe(false)
+    expect(challenge.deposits).toHaveLength(40)
+    expect(challenge.depositsCount).toBe(40)
+    expect(
+      challenge.deposits.every((d: any) => [200, 500, 2000].includes(d.amountCents))
+    ).toBe(true)
+    expect(challenge.deposits.every((d: any) => d.dueDate === null)).toBe(true)
+    expect(challenge.totalCents).toBe(
+      challenge.deposits.reduce((sum: number, d: any) => sum + d.amountCents, 0)
+    )
+    boxDepositId = challenge.deposits[0].id
+  })
+
+  it('valida quantidade, notas e nível no servidor', async () => {
+    const invalid = await request('/api/challenges', {
+      method: 'POST',
+      cookie,
+      body: { type: 'boxes', name: 'X', depositCount: 501, notesCents: [], difficulty: 'medio' }
+    })
+    expect(invalid.status).toBe(422)
+    const badNote = await request('/api/challenges', {
+      method: 'POST',
+      cookie,
+      body: { type: 'boxes', name: 'Teste', depositCount: 10, notesCents: [300], difficulty: 'medio' }
+    })
+    expect(badNote.status).toBe(422)
+  })
+
+  it('editar sem depósito regenera; com depósito, trava e só o nome muda', async () => {
+    const edited = await request(`/api/challenges/${boxesId}`, {
+      method: 'PUT',
+      cookie,
+      body: {
+        type: 'boxes',
+        name: 'Caixinhas da viagem',
+        depositCount: 30,
+        notesCents: [200, 500],
+        difficulty: 'dificil'
+      }
+    })
+    expect(edited.status).toBe(200)
+    expect(edited.body.challenge.deposits).toHaveLength(30)
+    expect(
+      edited.body.challenge.deposits.every((d: any) => [200, 500].includes(d.amountCents))
+    ).toBe(true)
+    boxDepositId = edited.body.challenge.deposits[0].id
+
+    const marked = await request(`/api/challenges/${boxesId}/deposits/${boxDepositId}`, {
+      method: 'PATCH',
+      cookie,
+      body: { completed: true, completedDate: '2026-12-20' }
+    })
+    expect(marked.status).toBe(200)
+    expect(marked.body.challenge.completedCount).toBe(1)
+    expect(marked.body.challenge.savedCents).toBe(marked.body.challenge.deposits[0].amountCents)
+
+    const lockedEdit = await request(`/api/challenges/${boxesId}`, {
+      method: 'PUT',
+      cookie,
+      body: {
+        type: 'boxes',
+        name: 'Outro nome',
+        depositCount: 10,
+        notesCents: [200, 500],
+        difficulty: 'dificil'
+      }
+    })
+    expect(lockedEdit.status).toBe(422)
+
+    const renamed = await request(`/api/challenges/${boxesId}`, {
+      method: 'PUT',
+      cookie,
+      body: {
+        type: 'boxes',
+        name: 'Viagem 2027',
+        depositCount: 30,
+        notesCents: [200, 500],
+        difficulty: 'dificil'
+      }
+    })
+    expect(renamed.status).toBe(200)
+    expect(renamed.body.challenge.name).toBe('Viagem 2027')
+    expect(renamed.body.challenge.completedCount).toBe(1)
+  })
+
+  it('salva o ocultar depositadas por desafio e desfaz depósito', async () => {
+    const pref = await request(`/api/challenges/${boxesId}/preferences`, {
+      method: 'PATCH',
+      cookie,
+      body: { hideCompleted: true }
+    })
+    expect(pref.status).toBe(200)
+    expect(pref.body.challenge.hideCompleted).toBe(true)
+
+    const detail = await request(`/api/challenges/${boxesId}`, { cookie })
+    expect(detail.body.challenge.hideCompleted).toBe(true)
+
+    const unmarked = await request(`/api/challenges/${boxesId}/deposits/${boxDepositId}`, {
+      method: 'PATCH',
+      cookie,
+      body: { completed: false }
+    })
+    expect(unmarked.body.challenge.completedCount).toBe(0)
+    expect(unmarked.body.challenge.savedCents).toBe(0)
+  })
+
+  it('lista os dois tipos e isola caixinhas por usuário', async () => {
+    const list = await request('/api/challenges', { cookie })
+    expect(list.body.challenges.map((c: any) => c.type)).toEqual(['boxes'])
+
+    const otherId = crypto.randomUUID()
+    const now = Date.now()
+    await testEnv.DB.prepare(
+      `INSERT INTO users (id, name, email, password_hash, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?5)`
+    )
+      .bind(otherId, 'Terceira Pessoa', 'terceira@example.com', await hashPassword('outra-senha-2'), now)
+      .run()
+    const token = randomToken()
+    await testEnv.DB.prepare(
+      `INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (?1, ?2, ?3, ?4)`
+    )
+      .bind(await sha256Hex(token), otherId, now + 60_000, now)
+      .run()
+    const otherCookie = `guardei_session=${token}`
+
+    expect((await request(`/api/challenges/${boxesId}`, { cookie: otherCookie })).status).toBe(404)
+    expect(
+      (
+        await request(`/api/challenges/${boxesId}/preferences`, {
+          method: 'PATCH',
+          cookie: otherCookie,
+          body: { hideCompleted: false }
+        })
+      ).status
+    ).toBe(404)
+    expect(
+      (
+        await request(`/api/challenges/${boxesId}/deposits/${boxDepositId}`, {
+          method: 'PATCH',
+          cookie: otherCookie,
+          body: { completed: true }
+        })
+      ).status
+    ).toBe(404)
   })
 })
 

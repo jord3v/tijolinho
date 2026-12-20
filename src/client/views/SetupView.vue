@@ -7,7 +7,6 @@ import { focusFirstInvalid, validEmail } from '../utils'
 import type { PublicUser } from '../../shared/types'
 import Field from '../components/Field.vue'
 import Stepper from '../components/Stepper.vue'
-import PiggyBank from '../components/PiggyBank.vue'
 
 const router = useRouter()
 const store = useAppStore()

@@ -6,7 +6,6 @@ import { useAppStore } from '../stores/app'
 import { focusFirstInvalid, validEmail } from '../utils'
 import type { PublicUser } from '../../shared/types'
 import Field from '../components/Field.vue'
-import PiggyBank from '../components/PiggyBank.vue'
 
 const router = useRouter()
 const store = useAppStore()
@@ -47,15 +46,10 @@ async function submit() {
 
 <template>
   <main class="auth-wrap">
-    <span class="auth-coin" style="left: 6%; top: 12%; width: 3rem; height: 3rem; font-size: .8rem" aria-hidden="true">R$</span>
-    <span class="auth-coin" style="right: 7%; top: 20%; width: 2.25rem; height: 2.25rem; font-size: .65rem; animation-delay: 1.2s" aria-hidden="true">R$</span>
-    <span class="auth-coin" style="left: 10%; bottom: 14%; width: 2rem; height: 2rem; font-size: .6rem; animation-delay: 2.1s" aria-hidden="true">R$</span>
-    <span class="auth-coin" style="right: 11%; bottom: 22%; width: 3.5rem; height: 3.5rem; font-size: .9rem; animation-delay: .6s" aria-hidden="true">R$</span>
     <section class="card card-pad auth-card rise">
-      <div class="auth-hero">
-        <PiggyBank :size="104" />
-        <h1 class="page-title" style="margin: .25rem 0 0">Guardei</h1>
-        <p class="text-sm" style="margin: .25rem 0 .75rem">
+      <div class="auth-head">
+        <h1 class="page-title" style="margin: 0">Guardei</h1>
+        <p class="text-sm" style="margin: .25rem 0 0">
           Acesse sua instância para ver seus desafios.
         </p>
       </div>

@@ -69,3 +69,76 @@ export function planWeeks52(
     }
   })
 }
+
+// ---------- Caixinhas (mesma lógica do Controle Financeiro Pessoal) ----------
+
+export type ChallengeType = 'weeks52' | 'boxes'
+export type Difficulty = 'facil' | 'medio' | 'dificil'
+
+/** Cédulas do real que as caixinhas podem sortear, em centavos. */
+export const NOTE_VALUES_CENTS = [200, 500, 1000, 2000, 5000, 10000, 20000] as const
+
+export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
+  facil: 'Fácil',
+  medio: 'Médio',
+  dificil: 'Difícil'
+}
+
+export const DIFFICULTY_DESCRIPTIONS: Record<Difficulty, string> = {
+  facil: 'Notas menores aparecem bem mais.',
+  medio: 'Notas menores aparecem um pouco mais.',
+  dificil: 'Todas as notas têm a mesma chance.'
+}
+
+/**
+ * Sorteia o valor de uma caixinha. `notesAsc` em ordem crescente.
+ * Fácil: notas menores bem mais prováveis (peso cai com o quadrado da
+ * posição); médio: queda suave (linear); difícil: todas iguais.
+ * Idêntico ao drawNoteCents do Controle Financeiro Pessoal.
+ */
+export function drawNoteCents(
+  notesAsc: number[],
+  difficulty: Difficulty,
+  random: () => number = Math.random
+): number {
+  const n = notesAsc.length
+  const weights = notesAsc.map((_, i) => {
+    if (difficulty === 'dificil') return 1
+    const rankFromSmallest = n - i
+    return difficulty === 'facil' ? rankFromSmallest * rankFromSmallest : rankFromSmallest
+  })
+  const total = weights.reduce((sum, w) => sum + w, 0)
+  let r = random() * total
+  for (let i = 0; i < n; i++) {
+    r -= weights[i] ?? 0
+    if (r <= 0) return notesAsc[i] ?? notesAsc[0] ?? 200
+  }
+  return notesAsc[n - 1] ?? 200
+}
+
+export function planBoxes(
+  count: number,
+  notesCents: number[],
+  difficulty: Difficulty,
+  random: () => number = Math.random
+): { position: number; amountCents: number }[] {
+  const notes = [...notesCents].sort((a, b) => a - b)
+  return Array.from({ length: count }, (_, i) => ({
+    position: i + 1,
+    amountCents: drawNoteCents(notes, difficulty, random)
+  }))
+}
+
+export function parseNotesCents(raw: string | null): number[] {
+  if (!raw) return []
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(
+      (v): v is number =>
+        typeof v === 'number' && (NOTE_VALUES_CENTS as readonly number[]).includes(v)
+    )
+  } catch {
+    return []
+  }
+}

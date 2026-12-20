@@ -14,15 +14,18 @@ própria conta da Cloudflare e os dados ficam só com ela.
   do depósito; na semana 1 guarda o valor inicial, na semana 2 o dobro, e
   assim por diante. Com valor inicial de R$ 15,00, por exemplo, são
   R$ 20.670,00 ao final do ano.
-- Marcar cada depósito com o botão **“Guardei!”**, acompanhar progresso,
-  quanto falta e qual é o próximo depósito.
+- **Desafio das caixinhas**: você escolhe quantos depósitos, quais cédulas
+  podem ser sorteadas (R$ 2 a R$ 200) e o nível (fácil, médio ou difícil);
+  cada caixinha é uma nota real para tocar e guardar, com opção de ocultar
+  as já depositadas.
+- Marcar cada depósito, acompanhar progresso, quanto falta e qual é o
+  próximo depósito.
 - Editar e excluir desafios.
 - Conta com e-mail e senha, criada no primeiro acesso (setup). Não há
   cadastro aberto: a instância é sua.
 
-Nos próximos passos: desafio das caixinhas, meta livre, simulação de
-rendimento e o botão **Deploy to Cloudflare** para hospedar a sua instância
-com poucos cliques.
+Nos próximos passos: meta livre, simulação de rendimento e o botão
+**Deploy to Cloudflare** para hospedar a sua instância com poucos cliques.
 
 ## Como rodar localmente
 
