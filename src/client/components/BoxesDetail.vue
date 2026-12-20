@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // Grade das caixinhas igual à do Controle Financeiro Pessoal: só a
 // imagem real da nota (efígie, sem texto), 4 por linha no celular,
-// depositada opaca com check verde e × para desfazer, tocar deposita.
+// depositada opaca com check verde e × para desfazer.
 // O "Ocultar as já depositadas" é salvo por desafio (no servidor).
-// No modo seleção, tocar numa caixinha pendente marca/desmarca para
-// depositar várias de uma vez: anel azul grosso + check azul, sem
-// opacidade — diferente da já depositada (opaca + check verde).
+// Seleção direta: tocar numa caixinha pendente já seleciona (anel
+// azul grosso + check azul, sem opacidade — diferente da já
+// depositada) e a barra de baixo aparece para depositar 1 ou várias.
 import { computed } from 'vue'
 import { formatCents } from '../utils'
 import type { ChallengeDeposit, ChallengeDetail } from '../../shared/types'
@@ -16,11 +16,9 @@ const props = defineProps<{
   challenge: ChallengeDetail
   undoPending: boolean
   justDoneIds: string[]
-  selecting: boolean
   selectedIds: string[]
 }>()
 const emit = defineEmits<{
-  deposit: [d: ChallengeDeposit]
   undo: [d: ChallengeDeposit]
   toggleHide: [hide: boolean]
   toggleSelect: [d: ChallengeDeposit]
@@ -90,7 +88,6 @@ const isSelected = (d: ChallengeDeposit) => props.selectedIds.includes(d.id)
             <Check :size="14" :stroke-width="2.5" aria-hidden="true" />
           </span>
           <button
-            v-if="!selecting"
             type="button"
             :aria-label="`Desfazer depósito da caixinha ${d.position} de ${formatCents(d.amountCents)}`"
             class="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/45 text-white"
@@ -103,22 +100,15 @@ const isSelected = (d: ChallengeDeposit) => props.selectedIds.includes(d.id)
         <button
           v-else
           type="button"
-          :aria-label="
-            selecting
-              ? `${isSelected(d) ? 'Desmarcar' : 'Selecionar'} caixinha ${d.position} de ${formatCents(d.amountCents)}`
-              : `Depositar caixinha ${d.position} de ${formatCents(d.amountCents)}`
-          "
-          :aria-pressed="selecting ? isSelected(d) : undefined"
+          :aria-label="`${isSelected(d) ? 'Desmarcar' : 'Selecionar'} caixinha ${d.position} de ${formatCents(d.amountCents)}`"
+          :aria-pressed="isSelected(d)"
           class="relative block min-h-11 rounded-[var(--radius)] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-          :class="selecting ? '' : 'hover:opacity-85'"
           :style="
-            selecting && isSelected(d)
+            isSelected(d)
               ? { boxShadow: '0 0 0 3px var(--accent)', background: 'var(--accent-soft)' }
-              : selecting
-                ? { boxShadow: '0 0 0 1px var(--border)' }
-                : undefined
+              : { boxShadow: '0 0 0 1px var(--border)' }
           "
-          @click="selecting ? emit('toggleSelect', d) : emit('deposit', d)"
+          @click="emit('toggleSelect', d)"
         >
           <img
             :src="NOTE_IMAGES[d.amountCents]"
@@ -127,7 +117,6 @@ const isSelected = (d: ChallengeDeposit) => props.selectedIds.includes(d.id)
             class="block aspect-[577/336] w-full rounded-[var(--radius)]"
           />
           <span
-            v-if="selecting"
             class="absolute top-1.5 left-1.5 flex h-6 w-6 items-center justify-center rounded-full border-2"
             :style="
               isSelected(d)

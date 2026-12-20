@@ -5,9 +5,11 @@
 // caixinhas em grade de notas com ocultar as depositadas. Ao
 // confirmar o depósito, só o toast padrão de baixo (o Jorge pediu
 // para remover o cartão de celebração do centro da tela).
-// Seleção múltipla: botão "Selecionar" entra no modo em que tocar
-// numa semana/caixinha pendente marca/desmarca; a barra fixa de
-// baixo mostra quantidade e total e deposita todas de uma vez.
+// Seleção direta (sugestão do Jorge): sem botão "Selecionar" nem
+// modo separado — tocar numa semana/caixinha pendente já seleciona
+// e faz a barra fixa de baixo aparecer (quantidade, total,
+// Cancelar, Depositar); tocar em outras soma à seleção, tocar de
+// novo deseleciona. Depositar abre o modal, para 1 ou vários.
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '../api'
@@ -21,7 +23,7 @@ import NoteGroup from '../components/NoteGroup.vue'
 import ProgressBar from '../components/ProgressBar.vue'
 import BoxesDetail from '../components/BoxesDetail.vue'
 import { DIFFICULTY_LABELS } from '../../shared/challenge'
-import { ArrowLeft, Check, CheckCheck, Pencil, X } from 'lucide-vue-next'
+import { ArrowLeft, Check, Pencil } from 'lucide-vue-next'
 
 const route = useRoute()
 const router = useRouter()
@@ -35,9 +37,9 @@ const justDoneIds = ref<string[]>([])
 let justDoneTimer: ReturnType<typeof setTimeout> | undefined
 const today = todayIso()
 
-// --- Seleção múltipla ---
-const selecting = ref(false)
+// --- Seleção direta: a seleção existe enquanto houver item marcado ---
 const selectedIds = ref<string[]>([])
+const hasSelection = computed(() => selectedIds.value.length > 0)
 
 const pendingDeposits = computed(
   () => challenge.value?.deposits.filter((d) => d.completedAt === null) ?? []
@@ -58,14 +60,6 @@ const allVisibleSelected = computed(
     visiblePending.value.every((d) => selectedIds.value.includes(d.id))
 )
 
-function startSelecting() {
-  selecting.value = true
-  selectedIds.value = []
-}
-function cancelSelecting() {
-  selecting.value = false
-  selectedIds.value = []
-}
 function toggleSelect(deposit: ChallengeDeposit) {
   if (deposit.completedAt !== null) return
   selectedIds.value = selectedIds.value.includes(deposit.id)
@@ -136,7 +130,7 @@ function onDepositDone(updated: ChallengeDetail) {
   const targets = depositTargets.value ?? []
   challenge.value = updated
   depositTargets.value = null
-  cancelSelecting()
+  clearSelection()
   // Sem cartão de celebração: o toast de baixo (DepositModal) é a única
   // notificação; aqui só o preenchimento suave das semanas/caixinhas.
   if (targets.length > 0) {
@@ -174,7 +168,7 @@ function closeEdit() {
 
 function onEditDone(updated: ChallengeDetail) {
   challenge.value = updated
-  cancelSelecting()
+  clearSelection()
   closeEdit()
 }
 
@@ -185,7 +179,7 @@ async function onDeleted() {
 </script>
 
 <template>
-  <main class="page" :style="selecting && selectedIds.length > 0 ? { paddingBottom: '8rem' } : undefined">
+  <main class="page" :style="hasSelection ? { paddingBottom: '8rem' } : undefined">
     <section v-if="loading" aria-hidden="true" class="space-y-4">
       <div class="skeleton" style="height: 1.25rem; max-width: 12rem" />
       <div class="skeleton" style="height: 8rem" />
@@ -218,20 +212,8 @@ async function onDeleted() {
               Concluído
             </span>
             <button
-              v-if="!selecting && pendingDeposits.length > 0"
               type="button"
               class="btn-ghost-outline"
-              @click="startSelecting"
-            >
-              <span class="inline-flex items-center gap-1.5">
-                <CheckCheck :size="14" aria-hidden="true" />
-                Selecionar
-              </span>
-            </button>
-            <button
-              type="button"
-              class="btn-ghost-outline"
-              :disabled="selecting"
               @click="editing = true"
             >
               <span class="inline-flex items-center gap-1.5">
@@ -250,11 +232,12 @@ async function onDeleted() {
           />
         </div>
         <div
-          v-if="selecting"
+          v-if="hasSelection"
           class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[var(--border)] pt-3"
         >
-          <span class="text-sm font-medium text-[var(--text)]">
-            Toque nas {{ challenge.type === 'weeks52' ? 'semanas' : 'caixinhas' }} para selecionar
+          <span class="text-sm text-[var(--dim)]">
+            Toque em outras {{ challenge.type === 'weeks52' ? 'semanas' : 'caixinhas' }} para
+            selecionar mais
           </span>
           <span class="ml-auto flex flex-wrap items-center gap-1">
             <button
@@ -267,19 +250,10 @@ async function onDeleted() {
             </button>
             <button
               type="button"
-              class="min-h-11 rounded-md px-2 text-sm font-medium text-[var(--dim)] disabled:opacity-50"
-              :disabled="selectedIds.length === 0"
+              class="min-h-11 rounded-md px-2 text-sm font-medium text-[var(--dim)]"
               @click="clearSelection"
             >
               Limpar
-            </button>
-            <button
-              type="button"
-              class="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-medium text-[var(--dim)]"
-              @click="cancelSelecting"
-            >
-              <X :size="15" aria-hidden="true" />
-              Cancelar
             </button>
           </span>
         </div>
@@ -290,9 +264,7 @@ async function onDeleted() {
         :challenge="challenge"
         :undo-pending="undoPending"
         :just-done-ids="justDoneIds"
-        :selecting="selecting"
         :selected-ids="selectedIds"
-        @deposit="depositTargets = [$event]"
         @undo="onUndo"
         @toggle-hide="onToggleHide"
         @toggle-select="toggleSelect"
@@ -320,9 +292,9 @@ async function onDeleted() {
         </div>
         <div class="grid grid-cols-3 items-start gap-2 pb-3 sm:grid-cols-4 lg:grid-cols-6">
           <template v-for="deposit in group.deposits" :key="deposit.id">
-            <!-- No modo seleção, a semana pendente inteira é o botão de marcar/desmarcar. -->
+            <!-- Semana pendente inteira é o botão de selecionar/deselecionar. -->
             <button
-              v-if="selecting && deposit.completedAt === null"
+              v-if="deposit.completedAt === null"
               type="button"
               class="week-card min-h-11 rounded-lg border p-2 text-left"
               :aria-pressed="selectedIds.includes(deposit.id)"
@@ -391,28 +363,12 @@ async function onDeleted() {
               </span>
               <span class="mt-1.5 block">
                 <button
-                  v-if="deposit.completedAt !== null && !selecting"
                   type="button"
                   class="min-h-11 w-full text-center text-[11px] font-medium text-[var(--expense)] disabled:opacity-50"
                   :disabled="undoPending"
                   @click="onUndo(deposit)"
                 >
                   Desfazer
-                </button>
-                <span
-                  v-else-if="deposit.completedAt !== null"
-                  class="block py-1.5 text-center text-[11px] font-medium"
-                  :style="{ color: 'var(--income)' }"
-                >
-                  Guardado
-                </span>
-                <button
-                  v-else
-                  type="button"
-                  class="min-h-11 w-full rounded-md bg-[var(--accent)] px-2 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
-                  @click="depositTargets = [deposit]"
-                >
-                  Depositar
                 </button>
               </span>
             </div>
@@ -422,7 +378,7 @@ async function onDeleted() {
 
       <!-- Barra da seleção: fixa embaixo, acima da área segura, sem cobrir o conteúdo. -->
       <div
-        v-if="selecting && selectedIds.length > 0"
+        v-if="hasSelection"
         class="selection-bar fixed right-3 bottom-3 left-3 z-40 mx-auto flex max-w-[72rem] items-center gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 shadow-lg sm:right-4 sm:bottom-4 sm:left-4"
         :style="{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }"
         role="region"
@@ -433,7 +389,7 @@ async function onDeleted() {
           {{ selectedIds.length === 1 ? 'selecionado' : 'selecionados' }} ·
           <strong>{{ formatCents(selectedTotalCents) }}</strong>
         </p>
-        <button type="button" class="btn-ghost-outline shrink-0" @click="cancelSelecting">
+        <button type="button" class="btn-ghost-outline shrink-0" @click="clearSelection">
           Cancelar
         </button>
         <button
