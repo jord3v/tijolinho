@@ -9,8 +9,8 @@
 // Jorge sentiu no celular.
 // Seleção direta nos dois sentidos: tocar numa pendente seleciona
 // para depositar (anel azul, sem opacidade) e tocar numa depositada
-// seleciona para desmarcar (anel vermelho sobre a nota opaca); a
-// barra de baixo aparece com Depositar ou Desmarcar, 1 ou várias.
+// seleciona para sacar (anel vermelho sobre a nota opaca); a
+// barra de baixo aparece com Depositar ou Sacar, 1 ou várias.
 import { computed } from 'vue'
 import type { ChallengeDeposit, ChallengeDetail } from '../../shared/types'
 import BoxItem from './BoxItem.vue'

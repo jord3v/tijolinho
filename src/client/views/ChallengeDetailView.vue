@@ -10,12 +10,13 @@
 // e faz a barra fixa de baixo aparecer (quantidade, total,
 // Cancelar, Depositar); tocar em outras soma à seleção, tocar de
 // novo deseleciona. Depositar abre o modal, para 1 ou vários.
-// Desmarcar em massa, no mesmo espírito: tocar numa já depositada
-// seleciona para desmarcar (vermelho) e a barra mostra Desmarcar,
+// Sacar em massa, no mesmo espírito: tocar numa já depositada
+// seleciona para sacar (vermelho) e a barra mostra Sacar,
 // que abre o modal de confirmação. A seleção é OU para depositar
-// OU para desmarcar: tocar no outro tipo troca a seleção para ele.
-// O "Desfazer" individual foi absorvido por esse fluxo (1 item
-// selecionado -> Desmarcar -> confirmação, como antes).
+// OU para sacar: tocar no outro tipo troca a seleção para ele.
+// Sacar um só segue o mesmo fluxo (1 item selecionado -> Sacar ->
+// confirmação). Sem linha informativa acima da grade: o Jorge
+// pediu para tirar a dica e os atalhos; seleção + barra bastam.
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '../api'
@@ -45,7 +46,7 @@ const today = todayIso()
 
 // --- Seleção direta: a seleção existe enquanto houver item marcado ---
 // O tipo é definido pelo primeiro toque: pendente = depositar
-// (azul), depositada = desmarcar (vermelho). Nunca mistura os dois.
+// (azul), depositada = sacar (vermelho). Nunca mistura os dois.
 const selectedIds = ref<string[]>([])
 const selectionKind = ref<'deposit' | 'undo' | null>(null)
 const hasSelection = computed(() => selectedIds.value.length > 0)
@@ -54,29 +55,11 @@ const hasSelection = computed(() => selectedIds.value.length > 0)
 const selectedSet = computed(() => new Set(selectedIds.value))
 const justDoneSet = computed(() => new Set(justDoneIds.value))
 
-const pendingDeposits = computed(
-  () => challenge.value?.deposits.filter((d) => d.completedAt === null) ?? []
-)
-const completedDeposits = computed(
-  () => challenge.value?.deposits.filter((d) => d.completedAt !== null) ?? []
-)
-// "Selecionar todas" pega só as visíveis do tipo da seleção: nas
-// caixinhas com "Ocultar as já depositadas" ligado, as depositadas
-// estão fora da tela (e a seleção de desmarcar nem existe, ver
-// onToggleHide); nas 52 semanas, todas.
-const visibleSelectable = computed(() =>
-  selectionKind.value === 'undo' ? completedDeposits.value : pendingDeposits.value
-)
 const selectedDeposits = computed(() =>
   (challenge.value?.deposits ?? []).filter((d) => selectedSet.value.has(d.id))
 )
 const selectedTotalCents = computed(() =>
   selectedDeposits.value.reduce((sum, d) => sum + d.amountCents, 0)
-)
-const allVisibleSelected = computed(
-  () =>
-    visibleSelectable.value.length > 0 &&
-    visibleSelectable.value.every((d) => selectedSet.value.has(d.id))
 )
 
 function toggleSelect(deposit: ChallengeDeposit) {
@@ -93,9 +76,6 @@ function toggleSelect(deposit: ChallengeDeposit) {
     ? selectedIds.value.filter((id) => id !== deposit.id)
     : [...selectedIds.value, deposit.id]
   if (selectedIds.value.length === 0) selectionKind.value = null
-}
-function selectAllVisible() {
-  selectedIds.value = visibleSelectable.value.map((d) => d.id)
 }
 function clearSelection() {
   selectedIds.value = []
@@ -165,7 +145,7 @@ let hideSeq = 0
 function onToggleHide(hide: boolean) {
   if (!challenge.value) return
   // Ocultar as depositadas esconde justamente os itens de uma
-  // seleção de desmarcar: limpa a seleção para não ficar barra
+  // seleção de sacar: limpa a seleção para não ficar barra
   // apontando para itens invisíveis.
   if (hide && selectionKind.value === 'undo') clearSelection()
   // Otimista: o filtro aplica na tela na hora (só CSS) e a
@@ -203,7 +183,7 @@ function onDepositDone(updated: ChallengeDetail) {
   }
 }
 
-// Desmarcar pede confirmação primeiro (1 ou vários): o Jorge
+// Sacar pede confirmação primeiro (1 ou vários): o Jorge
 // clicava e desfazia direto, sem nenhuma confirmação.
 const undoTotalCents = computed(() =>
   (undoTargets.value ?? []).reduce((sum, d) => sum + d.amountCents, 0)
@@ -227,8 +207,8 @@ async function confirmUndo() {
   clearSelection()
   store.toast(
     targets.length === 1
-      ? 'Depósito desfeito.'
-      : `${targets.length} depósitos desmarcados · ${formatCents(totalCents)}.`
+      ? `Depósito sacado · ${formatCents(totalCents)}.`
+      : `${targets.length} depósitos sacados · ${formatCents(totalCents)}.`
   )
   try {
     await api(`/api/challenges/${challenge.value.id}/deposits/undo-batch`, {
@@ -243,7 +223,7 @@ async function confirmUndo() {
       challenge.value.completedCount += targets.length
       challenge.value.savedCents += totalCents
     }
-    store.toast(error instanceof Error ? error.message : 'Não foi possível desmarcar.', true)
+    store.toast(error instanceof Error ? error.message : 'Não foi possível sacar.', true)
   }
 }
 
@@ -319,37 +299,6 @@ async function onDeleted() {
             :deposits-count="challenge.deposits.length"
           />
         </div>
-        <div
-          v-if="hasSelection"
-          class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[var(--border)] pt-3"
-        >
-          <span class="text-sm text-[var(--dim)]">
-            Toque em outras {{ challenge.type === 'weeks52' ? 'semanas' : 'caixinhas' }}
-            {{ selectionKind === 'undo' ? 'depositadas para desmarcar mais' : 'para selecionar mais' }}
-          </span>
-          <span class="ml-auto flex flex-wrap items-center gap-1">
-            <button
-              type="button"
-              class="min-h-11 rounded-md px-2 text-sm font-medium disabled:opacity-50"
-              :style="{ color: selectionKind === 'undo' ? 'var(--expense)' : 'var(--accent)' }"
-              :disabled="allVisibleSelected"
-              @click="selectAllVisible"
-            >
-              {{
-                selectionKind === 'undo'
-                  ? 'Selecionar todas as depositadas'
-                  : 'Selecionar todas as pendentes'
-              }}
-            </button>
-            <button
-              type="button"
-              class="min-h-11 rounded-md px-2 text-sm font-medium text-[var(--dim)]"
-              @click="clearSelection"
-            >
-              Limpar
-            </button>
-          </span>
-        </div>
       </section>
 
       <BoxesDetail
@@ -383,7 +332,7 @@ async function onDeleted() {
         </div>
         <div class="grid grid-cols-3 items-start gap-2 pb-3 sm:grid-cols-4 lg:grid-cols-6">
           <!-- Semana inteira é o botão de selecionar: pendente para
-               depositar (azul), depositada para desmarcar (vermelho). -->
+               depositar (azul), depositada para sacar (vermelho). -->
           <button
             v-for="deposit in group.deposits"
             :key="deposit.id"
@@ -394,8 +343,8 @@ async function onDeleted() {
             :aria-label="
               deposit.completedAt !== null
                 ? selectedSet.has(deposit.id)
-                  ? `Remover semana ${deposit.position} da seleção para desmarcar`
-                  : `Selecionar semana ${deposit.position} de ${formatCents(deposit.amountCents)} para desmarcar`
+                  ? `Remover semana ${deposit.position} da seleção para sacar`
+                  : `Selecionar semana ${deposit.position} de ${formatCents(deposit.amountCents)} para sacar`
                 : selectedSet.has(deposit.id)
                   ? `Remover semana ${deposit.position} da seleção`
                   : `Selecionar semana ${deposit.position} de ${formatCents(deposit.amountCents)} para depositar`
@@ -466,7 +415,7 @@ async function onDeleted() {
       </section>
 
       <!-- Barra da seleção: fixa embaixo, acima da área segura, sem
-           cobrir o conteúdo. Azul para depositar, vermelha para desmarcar. -->
+           cobrir o conteúdo. Azul para depositar, vermelha para sacar. -->
       <div
         v-if="hasSelection"
         class="selection-bar fixed right-3 bottom-3 left-3 z-40 mx-auto flex max-w-[72rem] items-center gap-2 rounded-[var(--radius)] border bg-[var(--surface)] px-3 py-2 shadow-lg sm:right-4 sm:bottom-4 sm:left-4"
@@ -476,7 +425,7 @@ async function onDeleted() {
         }"
         role="region"
         :aria-label="
-          selectionKind === 'undo' ? 'Depósitos selecionados para desmarcar' : 'Depósitos selecionados'
+          selectionKind === 'undo' ? 'Depósitos selecionados para sacar' : 'Depósitos selecionados'
         "
       >
         <p class="tnum min-w-0 flex-1 text-sm text-[var(--text)]" aria-live="polite">
@@ -493,7 +442,7 @@ async function onDeleted() {
           class="btn-danger-cfp shrink-0"
           @click="undoTargets = selectedDeposits"
         >
-          Desmarcar
+          Sacar
         </button>
         <button
           v-else
@@ -509,8 +458,8 @@ async function onDeleted() {
         v-if="undoTargets && undoTargets.length > 0"
         :title="
           undoTargets.length === 1
-            ? 'Desfazer depósito?'
-            : `Desmarcar ${undoTargets.length} depósitos?`
+            ? 'Sacar depósito?'
+            : `Sacar ${undoTargets.length} depósitos?`
         "
         @close="undoTargets = null"
       >
@@ -520,17 +469,18 @@ async function onDeleted() {
               ? `A Semana ${undoTargets[0].position}`
               : `A Caixinha ${undoTargets[0].position}`
           }}
-          · {{ formatCents(undoTargets[0].amountCents) }} voltará a ficar pendente.
+          · {{ formatCents(undoTargets[0].amountCents) }} voltará a ficar pendente e sairá do
+          total guardado.
         </p>
         <div v-else>
           <p class="text-sm text-[var(--text)]">
             <strong class="tnum">{{ undoTargets.length }} depósitos</strong> ·
             <strong class="tnum">{{ formatCents(undoTotalCents) }}</strong> voltarão a ficar
-            pendentes.
+            pendentes e sairão do total guardado.
           </p>
           <ul
             class="mt-3 max-h-44 space-y-1 overflow-y-auto rounded-lg border border-[var(--border)] px-3 py-2"
-            aria-label="Depósitos selecionados para desmarcar"
+            aria-label="Depósitos selecionados para sacar"
           >
             <li
               v-for="deposit in undoSorted"
@@ -555,7 +505,7 @@ async function onDeleted() {
             Cancelar
           </button>
           <button type="button" class="btn-danger-outline" @click="confirmUndo">
-            {{ undoTargets.length === 1 ? 'Desfazer depósito' : 'Desmarcar depósitos' }}
+            Sacar
           </button>
         </div>
       </Modal>

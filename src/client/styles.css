@@ -134,7 +134,7 @@ button, input, select, textarea { font: inherit; }
   display: flex; flex-direction: column; gap: .5rem; max-width: min(24rem, calc(100vw - 2rem));
   /* O toast nunca intercepta toque: fixo embaixo e acima do modal,
      ele cobria o botão de confirmar e os itens de baixo da tela —
-     desmarcar outro depósito em seguida "travava" por 4 segundos
+     sacar outro depósito em seguida "travava" por 4 segundos
      (a vida do toast), como o Jorge percebeu no celular. Abaixo do
      modal (z-50) e sem pointer-events, ele só informa. */
   pointer-events: none;

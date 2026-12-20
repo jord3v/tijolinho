@@ -4,9 +4,8 @@
 // que mudou, sem re-renderizar as 200 caixinhas (delay no celular).
 // Seleção direta nos dois sentidos: tocar numa pendente seleciona
 // para depositar (anel azul); tocar numa já depositada seleciona
-// para desmarcar (anel vermelho sobre a nota opaca). O × pequeno
-// de desfazer foi absorvido por esse fluxo — a confirmação continua
-// existindo, no modal do botão Desmarcar da barra de baixo.
+// para sacar (anel vermelho sobre a nota opaca) — a confirmação
+// continua existindo, no modal do botão Sacar da barra de baixo.
 import { formatCents } from '../utils'
 import type { ChallengeDeposit } from '../../shared/types'
 import { NOTE_IMAGES } from '../notes'
@@ -29,8 +28,8 @@ const emit = defineEmits<{
     :aria-label="
       deposit.completedAt !== null
         ? selected
-          ? `Remover caixinha ${deposit.position} da seleção para desmarcar`
-          : `Selecionar caixinha ${deposit.position} de ${formatCents(deposit.amountCents)} para desmarcar`
+          ? `Remover caixinha ${deposit.position} da seleção para sacar`
+          : `Selecionar caixinha ${deposit.position} de ${formatCents(deposit.amountCents)} para sacar`
         : selected
           ? `Remover caixinha ${deposit.position} da seleção`
           : `Selecionar caixinha ${deposit.position} de ${formatCents(deposit.amountCents)} para depositar`
@@ -54,7 +53,7 @@ const emit = defineEmits<{
       class="box-note block aspect-[577/336] w-full rounded-[var(--radius)]"
       :class="{ 'opacity-35': deposit.completedAt !== null }"
     />
-    <!-- Depositada: check verde. Selecionada para desmarcar: × vermelho. -->
+    <!-- Depositada: check verde. Selecionada para sacar: × vermelho. -->
     <span
       v-if="deposit.completedAt !== null && selected"
       class="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full text-white"
