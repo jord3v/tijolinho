@@ -16,7 +16,7 @@ export const router = createRouter({
     {
       path: '/desafios/novo',
       name: 'challenge-new',
-      component: () => import('./views/ChallengeFormView.vue'),
+      component: () => import('./views/ChallengesView.vue'),
       meta: { requiresAuth: true }
     },
     {
@@ -28,7 +28,7 @@ export const router = createRouter({
     {
       path: '/desafios/:id/editar',
       name: 'challenge-edit',
-      component: () => import('./views/ChallengeFormView.vue'),
+      component: () => import('./views/ChallengeDetailView.vue'),
       meta: { requiresAuth: true }
     },
     { path: '/:pathMatch(.*)*', redirect: '/desafios' }

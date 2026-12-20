@@ -465,9 +465,14 @@ export function createApp() {
       )
       .limit(1)
     if (!rows[0]) return c.json({ error: 'Depósito não encontrado.' }, 404)
+    const completedAt = !parsed.data.completed
+      ? null
+      : parsed.data.completedDate
+        ? Date.parse(`${parsed.data.completedDate}T12:00:00Z`)
+        : Date.now()
     await database
       .update(challengeDeposits)
-      .set({ completedAt: parsed.data.completed ? Date.now() : null })
+      .set({ completedAt })
       .where(eq(challengeDeposits.id, rows[0].id))
     const deposits = await depositsOf(database, challenge.id)
     const detail: ChallengeDetail = {

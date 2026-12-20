@@ -199,13 +199,13 @@ describe('desafio de 52 semanas', () => {
     const marked = await request(`/api/challenges/${challengeId}/deposits/${firstDepositId}`, {
       method: 'PATCH',
       cookie,
-      body: { completed: true }
+      body: { completed: true, completedDate: '2026-12-19' }
     })
     expect(marked.status).toBe(200)
     expect(marked.body.challenge.savedCents).toBe(1500)
     expect(marked.body.challenge.completedCount).toBe(1)
     expect(marked.body.challenge.nextDeposit.weekNumber).toBe(2)
-    expect(marked.body.challenge.deposits[0].completedAt).toBeTruthy()
+    expect(marked.body.challenge.deposits[0].completedAt).toBe(Date.parse('2026-12-19T12:00:00Z'))
 
     const unmarked = await request(`/api/challenges/${challengeId}/deposits/${firstDepositId}`, {
       method: 'PATCH',

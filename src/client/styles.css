@@ -403,3 +403,61 @@ body { overflow-x: clip; }
   }
   .progress-shine, .auth-coin, .falling-coin, .confetti-piece, .piggy-coin { display: none !important; }
 }
+
+/* ===== Padrão do Controle Financeiro Pessoal (52 semanas igual) =====
+   Mesmas variáveis, raio, botões e campos do módulo Desafios de lá. */
+:root {
+  --bg: #f8fafc; --surface: #ffffff; --surface-2: #f1f5f9; --text: #0f172a;
+  --dim: #64748b; --border: #e2e8f0; --accent: #2563eb; --accent-soft: #eff6ff;
+  --income: #16a34a; --income-soft: #f0fdf4; --expense: #dc2626;
+  --expense-soft: #fef2f2; --warn: #d97706; --warn-soft: #fffbeb; --radius: 12px;
+}
+body { background: var(--bg); color: var(--text); }
+.font-display { font-family: var(--font-sans); letter-spacing: -0.01em; }
+.tnum { font-variant-numeric: tabular-nums; }
+.page { padding: 1.25rem 1rem 3rem; }
+@media (min-width: 768px) { .page { padding: 1.25rem 1rem 3.5rem; } }
+
+.cfp-input {
+  width: 100%; border-radius: .5rem; border: 1px solid var(--border);
+  background: var(--surface); padding: .5rem .75rem; font-size: 1rem;
+  color: var(--text); outline: none; min-height: 2.5rem;
+}
+.cfp-input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgb(37 99 235 / .12); }
+.cfp-input[aria-invalid="true"] { border-color: var(--expense); }
+.cfp-input:disabled { opacity: .6; }
+.cfp-label { margin-bottom: .25rem; display: block; font-size: .875rem; font-weight: 500; color: var(--text); }
+
+.btn-primary-cfp {
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: .5rem; background: var(--accent); padding: .5rem 1rem;
+  font-weight: 500; color: #fff; text-decoration: none; cursor: pointer;
+  border: 1px solid transparent; min-height: 2.5rem;
+  transition: background .15s, transform .12s;
+}
+.btn-primary-cfp:hover:not(:disabled) { background: #1d4ed8; }
+.btn-primary-cfp:active:not(:disabled) { transform: scale(.96); }
+.btn-primary-cfp:disabled { opacity: .5; cursor: not-allowed; }
+.btn-ghost-outline {
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: .5rem; border: 1px solid var(--border); background: var(--surface);
+  padding: .5rem .75rem; font-size: .875rem; font-weight: 500; color: var(--text);
+  cursor: pointer; min-height: 2.5rem; transition: background .15s, transform .12s;
+}
+.btn-ghost-outline:hover:not(:disabled) { background: var(--surface-2); }
+.btn-ghost-outline:active:not(:disabled) { transform: scale(.96); }
+.btn-ghost-outline:disabled { opacity: .5; cursor: not-allowed; }
+.btn-danger-outline {
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: .5rem; border: 1px solid var(--expense); background: var(--surface);
+  padding: .5rem .75rem; font-size: .875rem; font-weight: 500; color: var(--expense);
+  cursor: pointer; min-height: 2.5rem; transition: background .15s, transform .12s;
+}
+.btn-danger-outline:hover:not(:disabled) { background: var(--expense-soft); }
+.btn-danger-outline:active:not(:disabled) { transform: scale(.96); }
+.btn-danger-outline:disabled { opacity: .5; cursor: not-allowed; }
+
+.progress-fill { transition: width .9s cubic-bezier(.22,.9,.32,1); }
+.modal-sheet { animation: modal-in .32s cubic-bezier(.34,1.4,.64,1) both; }
+.week-card { transition: background .4s, transform .15s; }
+.week-card.just-done { animation: row-pop .7s cubic-bezier(.34,1.4,.64,1); }

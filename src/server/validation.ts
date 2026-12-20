@@ -56,7 +56,14 @@ export const challengeSchema = z.object({
 })
 
 export const depositToggleSchema = z.object({
-  completed: z.boolean()
+  completed: z.boolean(),
+  // Data do depósito informada no modal (como no Controle Financeiro
+  // Pessoal). Opcional e aditivo: sem ela, vale o instante do clique.
+  completedDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe a data do depósito.')
+    .refine((value) => parseDate(value) !== null, 'Informe uma data válida.')
+    .optional()
 })
 
 export function fieldErrors(error: z.ZodError): Record<string, string> {

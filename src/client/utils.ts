@@ -76,3 +76,32 @@ export function normalize(value: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
 }
+
+const MONTH_LABELS = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+]
+
+// Igual ao monthLabel do Controle Financeiro Pessoal: "Janeiro de 2027".
+export function monthLabel(year: number, month: number): string {
+  return `${MONTH_LABELS[month - 1] ?? ''} de ${year}`
+}
+
+// Composição de um valor em cédulas (mesma regra do Controle): notas
+// maiores primeiro, resto em moedas.
+export function noteBreakdown(
+  cents: number,
+  noteValues: readonly number[]
+): { parts: { value: number; count: number }[]; totalNotes: number; remainder: number } {
+  const denoms = [...noteValues].sort((a, b) => b - a)
+  let rest = cents
+  const parts: { value: number; count: number }[] = []
+  for (const value of denoms) {
+    const count = Math.floor(rest / value)
+    if (count > 0) {
+      parts.push({ value, count })
+      rest -= count * value
+    }
+  }
+  return { parts, totalNotes: parts.reduce((sum, part) => sum + part.count, 0), remainder: rest }
+}
