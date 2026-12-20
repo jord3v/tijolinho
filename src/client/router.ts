@@ -4,11 +4,17 @@ import { useAppStore } from './stores/app'
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    // Raiz: logado é a Visão geral; deslogado, a landing pública.
-    // A landing também vive em /sobre, acessível logado para mostrar
-    // e compartilhar.
-    { path: '/', name: 'home', component: () => import('./views/HomeView.vue') },
-    { path: '/sobre', name: 'landing', component: () => import('./views/LandingView.vue') },
+    // Quem faz deploy recebe só o sistema: raiz logada é a Visão
+    // geral, deslogada cai no login (guard abaixo) e instância nova
+    // vai para o setup. A landing de divulgação vive fora do app,
+    // em landing/index.html no repositório.
+    {
+      path: '/',
+      name: 'home',
+      component: () => import('./views/OverviewView.vue'),
+      meta: { requiresAuth: true }
+    },
+    { path: '/sobre', redirect: '/' },
     { path: '/setup', name: 'setup', component: () => import('./views/SetupView.vue') },
     { path: '/login', name: 'login', component: () => import('./views/LoginView.vue') },
     {
@@ -55,9 +61,8 @@ router.beforeEach(async (to) => {
   const store = useAppStore()
   await store.bootstrap()
   if (store.setupRequired) {
-    // Instância nova: o primeiro acesso vai para o setup; a landing
-    // continua acessível para conhecer o produto.
-    return to.name === 'setup' || to.name === 'landing' ? true : { name: 'setup' }
+    // Instância nova: o primeiro acesso vai para o setup.
+    return to.name === 'setup' ? true : { name: 'setup' }
   }
   if (to.name === 'setup') {
     return store.user ? { name: 'home' } : { name: 'login' }

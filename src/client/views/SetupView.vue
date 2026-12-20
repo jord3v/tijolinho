@@ -4,7 +4,7 @@
 // login. Ao concluir, entra logado e o setup fecha — na rota e na
 // API, como já era. Sem cadastro aberto depois disso.
 import { computed, reactive, ref, watch } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { Check, PiggyBank, ShieldCheck } from 'lucide-vue-next'
 import { api, ApiError } from '../api'
 import { useAppStore } from '../stores/app'
@@ -110,13 +110,10 @@ async function submit() {
       class="rise overflow-hidden rounded-2xl border border-[var(--border)] bg-white shadow-xl shadow-slate-900/5"
     >
       <section class="border-b border-[var(--border)] p-6 sm:p-10" style="background: var(--bg)">
-        <RouterLink
-          to="/sobre"
-          class="inline-flex items-center gap-2 text-xl font-bold text-slate-900 no-underline"
-        >
+        <span class="inline-flex items-center gap-2 text-xl font-bold text-slate-900">
           <PiggyBank :size="28" class="text-[var(--accent)]" aria-hidden="true" />
           Guardei
-        </RouterLink>
+        </span>
         <h1 class="font-display mt-5 text-3xl leading-tight font-bold text-slate-900">
           Bem-vindo à sua instância
         </h1>

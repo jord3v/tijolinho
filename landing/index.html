@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Guardei — desafios para guardar dinheiro</title>
+    <meta
+      name="description"
+      content="Guarde dinheiro com desafios de 52 semanas e caixinhas, na sua própria instância. O dinheiro fica no seu banco; o Guardei registra cada depósito e mantém a motivação, com medalhas de economia."
+    />
+    <meta name="theme-color" content="#2563eb" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Guardei — desafios para guardar dinheiro" />
+    <meta
+      property="og:description"
+      content="Desafios de 52 semanas e caixinhas para guardar dinheiro, self-hosted na sua conta Cloudflare. Seus dados ficam só com você."
+    />
+    <meta property="og:locale" content="pt_BR" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-2h2v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-4c1-.5 1.7-1 2-2h2a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-3V5c.2-.6.5-1 1-1z'/%3E%3Cpath d='M2 9v1c0 1.1.9 2 2 2h1'/%3E%3Cpath d='M16 11h.01'/%3E%3C/svg%3E"
+    />
+    <!--
+      Landing de divulgação do Guardei. Esta página NÃO faz parte do
+      sistema: quem faz Deploy to Cloudflare recebe só o app (setup,
+      login, desafios). Ela fica no repositório para o dono do projeto
+      publicar onde quiser (ex.: GitHub Pages), autossuficiente em um
+      arquivo só, sem build.
+    -->
+    <style>
+      :root {
+        --bg: #f8fafc; --surface: #fff; --surface-2: #f1f5f9; --text: #0f172a;
+        --dim: #64748b; --border: #e2e8f0; --accent: #2563eb;
+        --accent-soft: #eff6ff; --income: #16a34a; --warn: #d97706;
+        --radius: 12px;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; background: var(--surface); color: var(--text);
+        font-family: Inter, ui-sans-system, system-ui, -apple-system, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased; overflow-x: clip;
+      }
+      a { color: inherit; }
+      .wrap { width: 100%; max-width: 72rem; margin: 0 auto; padding: 0 1rem; }
+      @media (min-width: 768px) { .wrap { padding: 0 1.5rem; } }
+      header {
+        position: sticky; top: 0; z-index: 40; background: rgb(255 255 255 / .95);
+        backdrop-filter: blur(6px); border-bottom: 1px solid var(--border);
+      }
+      .topbar { display: flex; align-items: center; gap: .75rem; min-height: 4rem; }
+      .brand {
+        display: inline-flex; align-items: center; gap: .5rem;
+        font-size: 1.125rem; font-weight: 700; text-decoration: none;
+      }
+      .brand svg { color: var(--accent); }
+      .topnav { margin-left: auto; display: flex; align-items: center; gap: .5rem; }
+      .github-link {
+        display: none; align-items: center; gap: .375rem; padding: .5rem .75rem;
+        border-radius: .5rem; font-size: .875rem; font-weight: 600;
+        color: #475569; text-decoration: none;
+      }
+      .github-link:hover { background: var(--surface-2); color: var(--text); }
+      @media (min-width: 640px) { .github-link { display: inline-flex; } }
+      .deploy-btn img { display: block; object-fit: contain; max-width: 100%; }
+      .deploy-sm img { height: 2.25rem; width: 9rem; }
+      @media (min-width: 640px) { .deploy-sm img { height: 2.5rem; width: 11rem; } }
+      .deploy-lg img { height: 3rem; width: 14rem; object-position: left; }
+      .deploy-md img { height: 2.75rem; width: 12rem; }
+
+      .hero { border-bottom: 1px solid var(--border); background: var(--bg); }
+      .hero-grid {
+        display: grid; align-items: center; gap: 2.5rem; padding: 3rem 0;
+      }
+      @media (min-width: 1024px) {
+        .hero-grid { grid-template-columns: 1fr 1fr; padding: 4rem 0; }
+      }
+      h1 { font-size: 2.25rem; line-height: 1.15; margin: 0; letter-spacing: -.01em; }
+      @media (min-width: 640px) { h1 { font-size: 3rem; } }
+      .hero p.lead { margin: 1rem 0 0; max-width: 36rem; font-size: 1.0625rem; line-height: 1.6; color: var(--dim); }
+      .hero-cta { margin-top: 1.75rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+      .hero-note { margin-top: 1rem; font-size: .875rem; color: var(--dim); }
+
+      .mock {
+        border: 1px solid var(--border); border-radius: 1rem; background: var(--surface);
+        padding: 1rem; box-shadow: 0 20px 40px rgb(15 23 42 / .06);
+      }
+      @media (min-width: 640px) { .mock { padding: 1.25rem; } }
+      .mock-head { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
+      .mock-title { font-weight: 600; margin: 0; }
+      .mock-sub { font-size: .75rem; color: var(--dim); margin: .125rem 0 0; }
+      .mock-total { font-size: .875rem; font-weight: 600; margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .mock-total span { font-weight: 400; color: var(--dim); }
+      .progress { margin-top: .75rem; height: .5rem; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+      .progress > div { height: 100%; width: 38%; border-radius: 999px; background: linear-gradient(90deg, #2563eb, #38bdf8); }
+      .boxes { margin-top: 1rem; display: grid; grid-template-columns: repeat(4, 1fr); gap: .625rem; }
+      .box {
+        position: relative; aspect-ratio: 577 / 336; border-radius: var(--radius);
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 700; font-size: .8125rem; color: rgb(15 23 42 / .55);
+        box-shadow: 0 0 0 1px var(--border);
+      }
+      .box.done { opacity: .45; }
+      .box.selected { box-shadow: 0 0 0 3px var(--accent); }
+      .box .check {
+        position: absolute; top: .25rem; right: .25rem; width: 1.25rem; height: 1.25rem;
+        border-radius: 999px; color: #fff; display: flex; align-items: center; justify-content: center;
+        font-size: .75rem; font-weight: 700;
+      }
+      .selection {
+        margin-top: 1rem; display: flex; align-items: center; gap: .75rem;
+        border: 1px solid var(--border); border-radius: var(--radius);
+        background: var(--surface); padding: .625rem .75rem;
+        box-shadow: 0 10px 20px rgb(15 23 42 / .05);
+      }
+      .selection p { flex: 1; min-width: 0; margin: 0; font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .btn-outline, .btn-primary {
+        display: inline-flex; align-items: center; justify-content: center; min-height: 2.5rem;
+        padding: .5rem .75rem; border-radius: .5rem; font-size: .875rem; font-weight: 500;
+      }
+      .btn-outline { border: 1px solid var(--border); background: var(--surface); }
+      .btn-primary { border: 1px solid transparent; background: var(--accent); color: #fff; padding: .5rem 1rem; }
+      @media (max-width: 419px) { .btn-outline { display: none; } }
+
+      .features { padding: 2.5rem 0; }
+      .cards { display: grid; gap: 1rem; }
+      @media (min-width: 768px) { .cards { grid-template-columns: repeat(3, 1fr); } }
+      .card { border: 1px solid var(--border); border-radius: 1rem; background: var(--surface); padding: 1.25rem; }
+      .card svg { color: var(--accent); }
+      .card.medal svg { color: var(--warn); }
+      .card h2 { font-size: 1rem; margin: .75rem 0 0; }
+      .card p { margin: .25rem 0 0; font-size: .875rem; line-height: 1.6; color: var(--dim); }
+      .steps {
+        margin-top: 1rem; display: flex; flex-direction: column; align-items: flex-start;
+        gap: 1rem 1.5rem; border: 1px solid var(--border); border-radius: 1rem;
+        background: var(--bg); padding: 1.25rem;
+      }
+      @media (min-width: 640px) { .steps { flex-direction: row; align-items: center; } }
+      .steps > div { flex: 1; min-width: 0; }
+      .steps h2 { font-size: 1rem; margin: 0; }
+      .steps p { margin: .25rem 0 0; font-size: .875rem; color: var(--dim); }
+
+      footer { border-top: 1px solid var(--border); background: var(--bg); }
+      .foot {
+        display: flex; flex-wrap: wrap; align-items: center; gap: .75rem;
+        padding: 1.5rem 0; font-size: .875rem; color: var(--dim);
+      }
+      .foot .brand { font-size: .9375rem; }
+      .foot nav { margin-left: auto; display: flex; align-items: center; gap: 1rem; }
+      .foot a { font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: .375rem; }
+      .foot a:hover { color: var(--text); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap topbar">
+        <a class="brand" href="#" aria-label="Guardei">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-2h2v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-4c1-.5 1.7-1 2-2h2a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-3V5c.2-.6.5-1 1-1z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/><path d="M16 11h.01"/></svg>
+          Guardei
+        </a>
+        <nav class="topnav" aria-label="Divulgação">
+          <a class="github-link" href="https://github.com/jord3v/guardei" target="_blank" rel="noopener">GitHub</a>
+          <a class="deploy-btn deploy-sm" href="https://deploy.workers.cloudflare.com/?url=https://github.com/jord3v/guardei" target="_blank" rel="noopener" aria-label="Deploy to Cloudflare">
+            <img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" />
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="wrap hero-grid">
+          <div>
+            <h1>Guarde dinheiro, um depósito de cada vez</h1>
+            <p class="lead">
+              Desafios de 52 semanas e caixinhas na sua própria instância. O dinheiro fica no seu
+              banco; o Guardei registra cada depósito e mantém o ritmo.
+            </p>
+            <div class="hero-cta">
+              <a class="deploy-btn deploy-lg" href="https://deploy.workers.cloudflare.com/?url=https://github.com/jord3v/guardei" target="_blank" rel="noopener" aria-label="Deploy to Cloudflare">
+                <img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" />
+              </a>
+            </div>
+            <p class="hero-note">Open source e self-hosted: seus dados ficam só na sua conta Cloudflare.</p>
+          </div>
+
+          <div class="mock" role="img" aria-label="Tela do Guardei: grade de caixinhas, duas selecionadas para depositar">
+            <div class="mock-head">
+              <div>
+                <p class="mock-title">Caixinhas da viagem</p>
+                <p class="mock-sub">100 caixinhas · nível médio</p>
+              </div>
+              <p class="mock-total">R$ 184,00 <span>guardados</span></p>
+            </div>
+            <div class="progress"><div></div></div>
+            <div class="boxes" aria-hidden="true">
+              <div class="box done" style="background:#dbeafe">R$ 20<span class="check" style="background:var(--income)">✓</span></div>
+              <div class="box done" style="background:#fef3c7">R$ 50<span class="check" style="background:var(--income)">✓</span></div>
+              <div class="box selected" style="background:#eff6ff">R$ 10<span class="check" style="background:var(--accent)">✓</span></div>
+              <div class="box selected" style="background:#e0e7ff">R$ 100<span class="check" style="background:var(--accent)">✓</span></div>
+              <div class="box" style="background:#fce7f3">R$ 5</div>
+              <div class="box" style="background:#dbeafe">R$ 20</div>
+              <div class="box" style="background:#fef3c7">R$ 50</div>
+              <div class="box" style="background:#dcfce7">R$ 2</div>
+            </div>
+            <div class="selection" aria-hidden="true">
+              <p>2 selecionados · R$ 110,00</p>
+              <span class="btn-outline">Cancelar</span>
+              <span class="btn-primary">Depositar</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap features">
+        <div class="cards">
+          <article class="card">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/></svg>
+            <h2>Dois desafios</h2>
+            <p>52 semanas com valor crescente ou caixinhas sorteadas com as notas reais do real.</p>
+          </article>
+          <article class="card">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+            <h2>Depositar e sacar em massa</h2>
+            <p>Toque em várias semanas ou caixinhas, confira o total e confirme uma vez só.</p>
+          </article>
+          <article class="card medal">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15"/><path d="M11 12 5.12 2.2"/><path d="m13 12 5.88-9.8"/><path d="M8 7h8"/><circle cx="12" cy="17" r="5"/><path d="M12 18v-2h-.5"/></svg>
+            <h2>Medalhas</h2>
+            <p>Mais de 30 conquistas de economia — os requisitos são segredo, elas se revelam guardando.</p>
+          </article>
+        </div>
+
+        <div class="steps">
+          <div>
+            <h2>Sua instância em 3 passos</h2>
+            <p>1. Clique em Deploy · 2. Entre com GitHub e Cloudflare · 3. Abra a URL e crie seu usuário. Sem segredos para configurar.</p>
+          </div>
+          <a class="deploy-btn deploy-md" href="https://deploy.workers.cloudflare.com/?url=https://github.com/jord3v/guardei" target="_blank" rel="noopener" aria-label="Deploy to Cloudflare">
+            <img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" />
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap foot">
+        <span class="brand">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-2h2v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-4c1-.5 1.7-1 2-2h2a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-3V5c.2-.6.5-1 1-1z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/><path d="M16 11h.01"/></svg>
+          Guardei
+        </span>
+        <span>Open source, licença MIT.</span>
+        <nav aria-label="Rodapé">
+          <a href="https://github.com/jord3v/guardei" target="_blank" rel="noopener">GitHub</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

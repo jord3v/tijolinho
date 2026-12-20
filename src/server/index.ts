@@ -1,14 +1,15 @@
 import { app, type Env } from './app'
 
 // Headers de segurança também no HTML/assets (antes só a API tinha).
-// A CSP permite o que a interface realmente usa: scripts e estilos da
-// própria origem (estilo inline do Vue), imagens data: (cédulas e
-// favicon) e o badge oficial do Deploy to Cloudflare na landing.
+// A CSP permite só o que a interface realmente usa: scripts e estilos
+// da própria origem (estilo inline do Vue) e imagens data: (cédulas
+// e favicon). Nenhuma imagem externa: a landing de divulgação vive
+// fora do sistema, em landing/index.html no repositório.
 const HTML_CSP = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https://deploy.workers.cloudflare.com",
+  "img-src 'self' data:",
   "font-src 'self' data:",
   "connect-src 'self'",
   "base-uri 'self'",

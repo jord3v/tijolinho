@@ -1,5 +1,15 @@
 # Changelog
 
+## Não lançado
+
+- Navegação igual à do Controle Financeiro Pessoal: topo com logo,
+  nome do app, sino e menu do usuário; pílulas no computador e barra
+  inferior fixa com ícone + rótulo no celular.
+- Landing fora do sistema: quem faz deploy recebe só o app (setup,
+  login, Visão geral). A página de divulgação, com o botão oficial
+  Deploy to Cloudflare, vive em `landing/index.html` no repositório,
+  para publicar separadamente (ex.: GitHub Pages).
+
 ## v1.0.0 — 20 de dezembro de 2026
 
 Primeira versão marcada do Guardei.

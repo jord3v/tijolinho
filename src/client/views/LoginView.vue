@@ -3,12 +3,11 @@
 // formulário) e empilhado no celular. Sem cadastro aberto: a
 // instância é self-hosted e o primeiro usuário nasce no setup.
 import { reactive, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
-import { CloudUpload, Github, PiggyBank, ShieldCheck } from 'lucide-vue-next'
+import { useRouter } from 'vue-router'
+import { Github, PiggyBank, ShieldCheck } from 'lucide-vue-next'
 import { api, ApiError } from '../api'
 import { useAppStore } from '../stores/app'
 import { focusFirstInvalid, validEmail } from '../utils'
-import { DEPLOY_URL, GITHUB_URL } from '../links'
 import type { PublicUser } from '../../shared/types'
 import Field from '../components/Field.vue'
 import PasswordField from '../components/PasswordField.vue'
@@ -61,13 +60,10 @@ async function submit() {
         style="background: var(--bg)"
         aria-label="Sobre o Guardei"
       >
-        <RouterLink
-          to="/sobre"
-          class="inline-flex items-center gap-2 text-xl font-bold text-slate-900 no-underline"
-        >
+        <span class="inline-flex items-center gap-2 text-xl font-bold text-slate-900">
           <PiggyBank :size="28" class="text-[var(--accent)]" aria-hidden="true" />
           Guardei
-        </RouterLink>
+        </span>
         <h1 class="font-display mt-6 text-3xl leading-tight font-bold text-slate-900">
           Guarde um pouco de cada vez, sem perder o ritmo.
         </h1>
@@ -85,29 +81,17 @@ async function submit() {
             Medalhas de economia para manter a constância.
           </li>
         </ul>
-        <div class="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
-          <RouterLink to="/sobre" class="text-[var(--accent)] no-underline hover:underline">
-            Conhecer o Guardei
-          </RouterLink>
+        <p class="mt-8 text-sm">
           <a
-            :href="DEPLOY_URL"
+            href="https://github.com/jord3v/guardei"
             target="_blank"
             rel="noopener"
-            class="inline-flex items-center gap-1.5 text-[var(--accent)] no-underline hover:underline"
-          >
-            <CloudUpload :size="16" aria-hidden="true" />
-            Hospedar a minha instância
-          </a>
-          <a
-            :href="GITHUB_URL"
-            target="_blank"
-            rel="noopener"
-            class="inline-flex items-center gap-1.5 text-slate-600 no-underline hover:text-slate-900"
+            class="inline-flex items-center gap-1.5 font-semibold text-slate-600 no-underline hover:text-slate-900"
           >
             <Github :size="16" aria-hidden="true" />
-            GitHub
+            Projeto open source no GitHub
           </a>
-        </div>
+        </p>
       </section>
 
       <section class="p-6 sm:p-10" aria-label="Entrar">
@@ -148,18 +132,6 @@ async function submit() {
             {{ busy ? 'Entrando…' : 'Entrar' }}
           </button>
         </form>
-        <p class="mt-6 border-t border-[var(--border)] pt-5 text-sm text-[var(--dim)]">
-          Ainda não tem a sua instância?
-          <a
-            :href="DEPLOY_URL"
-            target="_blank"
-            rel="noopener"
-            class="font-semibold text-[var(--accent)] no-underline hover:underline"
-          >
-            Faça o deploy na sua conta Cloudflare
-          </a>
-          e crie seu usuário no primeiro acesso.
-        </p>
       </section>
     </div>
   </main>

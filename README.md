@@ -18,9 +18,17 @@ própria conta da Cloudflare e os dados ficam só com ela.
    (nome, e-mail e senha). Depois disso o setup fecha — sem cadastro
    aberto, a instância é só sua.
 
-Quem chega deslogado na raiz vê a página de apresentação do Guardei;
-logado, a raiz é a sua Visão geral. A apresentação também fica em
-`/sobre`, para mostrar e compartilhar.
+Quem faz deploy recebe **só o sistema**: instância nova abre no setup,
+depois deslogado abre no login e logado na Visão geral. Não há landing
+dentro da instância.
+
+## Página de divulgação (landing)
+
+A landing do projeto fica em [`landing/index.html`](landing/index.html),
+fora do sistema e do bundle do Worker: um arquivo estático
+autossuficiente, com o botão oficial **Deploy to Cloudflare**, para o
+dono do projeto publicar onde quiser (por exemplo, no GitHub Pages).
+Quem hospeda a própria instância não recebe nem serve essa página.
 
 > O Guardei não guarda o dinheiro de ninguém. Você guarda no seu banco, do
 > seu jeito, e usa o Guardei para planejar, marcar cada depósito e manter a
@@ -115,6 +123,7 @@ src/
   shared/   regras dos desafios e tipos compartilhados
 migrations/ schema do banco D1
 tests/      testes automatizados
+landing/    página de divulgação (fora do sistema, ver acima)
 ```
 
 ## Licença

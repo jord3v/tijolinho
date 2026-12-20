@@ -17,7 +17,7 @@ Navegador ──► Worker (src/server/index.ts)
 ```
 src/
   client/   interface Vue 3 + TypeScript (Vite, Pinia, Router, Tailwind)
-    views/        telas (landing, login, setup, visão geral, desafios,
+    views/        telas (login, setup, visão geral, desafios,
                   medalhas, notificações)
     components/   peças reutilizáveis (modal, sino, caixinha, toast)
     stores/       estado global (sessão, toasts, badge do sino)
@@ -33,6 +33,8 @@ src/
 migrations/ schema do D1, em ordem, sempre aditivas
 tests/      testes de API no runtime dos Workers (vitest + D1 local)
 docs/       este documento e o de segurança
+landing/    página de divulgação estática (fora do sistema e do
+            bundle do Worker; quem faz deploy recebe só o app)
 ```
 
 ## Decisões
@@ -51,6 +53,12 @@ docs/       este documento e o de segurança
   evolução futura (dependem de provedor configurado na instância).
 - **Sem cadastro aberto**: a instância nasce com zero usuários, o
   setup cria o primeiro e fecha na rota e na API.
+- **Só o sistema na instância**: raiz deslogada cai no login e não há
+  landing dentro do app; a página de divulgação vive em
+  `landing/index.html`, publicada separadamente pelo dono do projeto.
+- **Navegação no padrão do Controle Financeiro Pessoal**: topo com
+  logo, nome, sino e menu do usuário; navegação em pílulas no
+  computador e barra inferior fixa com ícone + rótulo no celular.
 
 ## Como rodar e testar
 

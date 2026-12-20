@@ -42,7 +42,7 @@ conta Cloudflare.
 - API: CSP fechada (`default-src 'none'`), `no-store`, `nosniff`,
   `Referrer-Policy: no-referrer` e HSTS em HTTPS.
 - HTML/assets: CSP da própria origem (permitindo só o badge oficial
-  do Deploy to Cloudflare como imagem externa), `nosniff`,
+  nenhuma imagem externa), `nosniff`,
   `X-Frame-Options: DENY` e HSTS em HTTPS.
 - CSRF em camadas: cookie `SameSite=Lax`, conferência de `Origin`
   nas escritas e recusa de `Sec-Fetch-Site: cross-site`.

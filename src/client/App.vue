@@ -1,7 +1,13 @@
 <script setup lang="ts">
+// Navegação no mesmo padrão do Controle Financeiro Pessoal: topo com
+// logo + nome do app, sino e avatar/menu do usuário; no computador a
+// navegação fica numa segunda linha do topo (pílulas), no celular é
+// barra inferior fixa com ícone + rótulo. Login e setup têm cabeçalho
+// próprio e ficam fora deste layout.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { LayoutDashboard, Medal, PiggyBank } from 'lucide-vue-next'
 import { useAppStore } from './stores/app'
-import { PiggyBank } from 'lucide-vue-next'
 import Toasts from './components/Toasts.vue'
 import NotificationsBell from './components/NotificationsBell.vue'
 
@@ -9,83 +15,175 @@ const route = useRoute()
 const router = useRouter()
 const store = useAppStore()
 
-async function logout() {
-  await store.logout()
-  await router.replace('/')
+const TABS = [
+  { id: 'home', label: 'Visão geral', icon: LayoutDashboard, to: '/' },
+  { id: 'challenges', label: 'Desafios', icon: PiggyBank, to: '/desafios' },
+  { id: 'medals', label: 'Medalhas', icon: Medal, to: '/medalhas' }
+]
+
+const currentTab = computed(() => {
+  if (route.path.startsWith('/desafios')) return 'challenges'
+  if (route.path.startsWith('/medalhas')) return 'medals'
+  return 'home'
+})
+
+const publicRoute = computed(() => ['login', 'setup'].includes(String(route.name)))
+
+// Menu do usuário (avatar): só Sair por enquanto, como o menu do
+// Controle. Fecha ao clicar fora, com Escape e ao navegar.
+const userMenuOpen = ref(false)
+const userMenuRoot = ref<HTMLElement | null>(null)
+
+function userInitials(): string {
+  const src = (store.user?.name || store.user?.email || '?').trim()
+  const parts = src.split(/\s+/)
+  if (parts.length >= 2) return `${parts[0]![0]}${parts[1]![0]}`.toUpperCase()
+  return src.slice(0, 2).toUpperCase()
 }
 
-// Landing, login e setup têm cabeçalho próprio; o do app é só para
-// as telas logadas.
-const publicRoute = () =>
-  ['landing', 'login', 'setup'].includes(String(route.name)) ||
-  (route.name === 'home' && !store.user)
+function onDocumentClick(event: MouseEvent) {
+  if (!userMenuOpen.value) return
+  const target = event.target as Node
+  if (target.isConnected && userMenuRoot.value && !userMenuRoot.value.contains(target)) {
+    userMenuOpen.value = false
+  }
+}
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') userMenuOpen.value = false
+}
+watch(
+  () => route.fullPath,
+  () => {
+    userMenuOpen.value = false
+  }
+)
+onMounted(() => {
+  document.addEventListener('click', onDocumentClick)
+  document.addEventListener('keydown', onKeydown)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocumentClick)
+  document.removeEventListener('keydown', onKeydown)
+})
+
+async function logout() {
+  userMenuOpen.value = false
+  await store.logout()
+  await router.replace('/login')
+}
 </script>
 
 <template>
-  <div class="min-h-screen">
-    <header v-if="!publicRoute()" class="bg-white border-b border-slate-200 sticky top-0" style="z-index: 40">
-      <div
-        class="flex items-center gap-1 px-3 sm:gap-4 sm:px-4 md:px-6"
-        style="min-height: 4rem; max-width: 72rem; margin: 0 auto"
-      >
+  <div
+    class="min-h-screen overflow-x-clip bg-[var(--bg)]"
+    :class="publicRoute ? '' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0'"
+  >
+    <header
+      v-if="!publicRoute && store.user"
+      class="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]"
+      style="padding-top: env(safe-area-inset-top, 0px)"
+    >
+      <div class="mx-auto flex max-w-6xl items-center gap-1.5 px-3 py-3 sm:gap-3 sm:px-4">
         <RouterLink
           to="/"
-          class="brand inline-flex items-center gap-2 font-bold text-slate-900 no-underline text-lg"
+          class="flex min-w-0 flex-1 items-center gap-2.5 font-bold text-[var(--text)] no-underline lg:flex-none"
           aria-label="Guardei — Visão geral"
         >
-          <PiggyBank :size="24" :stroke-width="2" class="text-[var(--accent)]" aria-hidden="true" />
-          <span class="hidden min-[420px]:inline">Guardei</span>
+          <span
+            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--accent-soft)]"
+          >
+            <PiggyBank :size="19" class="text-[var(--accent)]" aria-hidden="true" />
+          </span>
+          <span class="min-w-0 text-sm leading-[1.15] whitespace-nowrap sm:text-base">Guardei</span>
         </RouterLink>
-        <nav v-if="store.user" aria-label="Principal" class="flex items-center">
-          <RouterLink
-            to="/"
-            class="px-1.5 py-2 text-[13px] font-semibold whitespace-nowrap no-underline border-b-2 sm:px-3 sm:text-sm"
-            :class="
-              route.path === '/'
-                ? 'text-blue-700 border-blue-700'
-                : 'text-slate-600 border-transparent'
-            "
+        <span class="hidden flex-1 lg:block" />
+        <NotificationsBell />
+        <div ref="userMenuRoot" class="relative shrink-0">
+          <button
+            type="button"
+            class="flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-[var(--bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            aria-haspopup="menu"
+            :aria-expanded="userMenuOpen"
+            :aria-label="`Menu de ${store.user.name || store.user.email}`"
+            :title="store.user.email"
+            @click="userMenuOpen = !userMenuOpen"
           >
-            Visão geral
-          </RouterLink>
-          <RouterLink
-            to="/desafios"
-            class="px-1.5 py-2 text-[13px] font-semibold whitespace-nowrap no-underline border-b-2 sm:px-3 sm:text-sm"
-            :class="
-              route.path.startsWith('/desafios')
-                ? 'text-blue-700 border-blue-700'
-                : 'text-slate-600 border-transparent'
-            "
+            <span
+              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent)]"
+            >
+              {{ userInitials() }}
+            </span>
+            <span class="hidden max-w-[180px] truncate text-sm font-medium text-[var(--text)] lg:inline">
+              {{ store.user.name || store.user.email }}
+            </span>
+          </button>
+          <div
+            v-if="userMenuOpen"
+            role="menu"
+            aria-label="Menu do usuário"
+            class="absolute top-[calc(100%+0.5rem)] right-0 z-50 w-56 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] py-1.5 shadow-xl"
           >
-            Desafios
-          </RouterLink>
-          <RouterLink
-            to="/medalhas"
-            class="px-1.5 py-2 text-[13px] font-semibold whitespace-nowrap no-underline border-b-2 sm:px-3 sm:text-sm"
-            :class="
-              route.path.startsWith('/medalhas')
-                ? 'text-blue-700 border-blue-700'
-                : 'text-slate-600 border-transparent'
-            "
-          >
-            Medalhas
-          </RouterLink>
-        </nav>
-        <div v-if="store.user" class="flex items-center gap-2 sm:gap-3" style="margin-left: auto">
-          <NotificationsBell />
-          <div class="text-right hidden sm:block">
-            <p class="text-sm font-semibold" style="margin: 0">{{ store.user.name }}</p>
-            <p class="text-xs text-slate-500" style="margin: 0">{{ store.user.email }}</p>
+            <p class="truncate px-4 pt-2 pb-1 text-sm font-semibold text-[var(--text)]">
+              {{ store.user.name }}
+            </p>
+            <p class="truncate px-4 pb-2 text-xs text-[var(--dim)]">{{ store.user.email }}</p>
+            <button
+              type="button"
+              role="menuitem"
+              class="block w-full border-t border-[var(--border)] px-4 py-2.5 text-left text-sm font-medium text-[var(--text)] transition-colors hover:bg-[var(--bg)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]"
+              @click="logout"
+            >
+              Sair
+            </button>
           </div>
-          <button type="button" class="btn btn-outline px-2.5 sm:px-4" @click="logout">Sair</button>
         </div>
       </div>
+      <div class="hidden border-t border-[var(--border)] lg:block">
+        <nav aria-label="Navegação principal" class="mx-auto flex max-w-6xl items-center gap-1.5 px-4 py-2">
+          <RouterLink
+            v-for="tab in TABS"
+            :key="tab.id"
+            :to="tab.to"
+            class="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap no-underline transition-colors"
+            :style="
+              currentTab === tab.id
+                ? { background: 'var(--accent-soft)', color: 'var(--accent)' }
+                : { color: 'var(--dim)' }
+            "
+          >
+            <component :is="tab.icon" :size="17" aria-hidden="true" />
+            {{ tab.label }}
+          </RouterLink>
+        </nav>
+      </div>
     </header>
+
     <RouterView v-slot="{ Component, route: viewRoute }">
       <Transition name="page" mode="out-in">
         <component :is="Component" :key="viewRoute.fullPath" />
       </Transition>
     </RouterView>
+
+    <nav
+      v-if="!publicRoute && store.user"
+      aria-label="Navegação principal"
+      class="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[var(--surface)] lg:hidden"
+      style="padding-bottom: env(safe-area-inset-bottom, 0px)"
+    >
+      <div class="grid grid-cols-3">
+        <RouterLink
+          v-for="tab in TABS"
+          :key="tab.id"
+          :to="tab.to"
+          :aria-label="tab.label"
+          class="flex flex-col items-center gap-0.5 px-1 py-2 no-underline"
+          :style="{ color: currentTab === tab.id ? 'var(--accent)' : 'var(--dim)' }"
+        >
+          <component :is="tab.icon" :size="21" aria-hidden="true" />
+          <span class="text-[10px] leading-tight font-medium">{{ tab.label }}</span>
+        </RouterLink>
+      </div>
+    </nav>
   </div>
   <Toasts />
 </template>

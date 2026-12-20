@@ -414,15 +414,13 @@ async function onDeleted() {
         </div>
       </section>
 
-      <!-- Barra da seleção: fixa embaixo, acima da área segura, sem
+      <!-- Barra da seleção: fixa embaixo, acima da navegação inferior
+           mobile e da área segura, sem
            cobrir o conteúdo. Azul para depositar, vermelha para sacar. -->
       <div
         v-if="hasSelection"
-        class="selection-bar fixed right-3 bottom-3 left-3 z-40 mx-auto flex max-w-[72rem] items-center gap-2 rounded-[var(--radius)] border bg-[var(--surface)] px-3 py-2 shadow-lg sm:right-4 sm:bottom-4 sm:left-4"
-        :style="{
-          paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))',
-          borderColor: selectionKind === 'undo' ? 'var(--expense)' : 'var(--border)'
-        }"
+        class="selection-bar fixed right-3 left-3 z-40 mx-auto flex max-w-[72rem] items-center gap-2 rounded-[var(--radius)] border bg-[var(--surface)] px-3 py-2 shadow-lg sm:right-4 sm:left-4"
+        :style="{ borderColor: selectionKind === 'undo' ? 'var(--expense)' : 'var(--border)' }"
         role="region"
         :aria-label="
           selectionKind === 'undo' ? 'Depósitos selecionados para sacar' : 'Depósitos selecionados'
