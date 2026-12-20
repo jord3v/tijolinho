@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { useAppStore } from './stores/app'
+import { PiggyBank } from 'lucide-vue-next'
 import Toasts from './components/Toasts.vue'
 
 const route = useRoute()
@@ -17,16 +18,32 @@ async function logout() {
   <div class="min-h-screen">
     <header class="bg-white border-b border-slate-200 sticky top-0" style="z-index: 40">
       <div
-        class="flex items-center gap-4 px-4 md:px-6"
+        class="flex items-center gap-2 px-4 sm:gap-4 md:px-6"
         style="min-height: 4rem; max-width: 72rem; margin: 0 auto"
       >
-        <RouterLink to="/desafios" class="brand font-bold text-slate-900 no-underline text-lg">
+        <RouterLink
+          to="/"
+          class="brand inline-flex items-center gap-2 font-bold text-slate-900 no-underline text-lg"
+          aria-label="Guardei — Visão geral"
+        >
+          <PiggyBank :size="24" :stroke-width="2" class="text-[var(--accent)]" aria-hidden="true" />
           Guardei
         </RouterLink>
-        <nav v-if="store.user" aria-label="Principal">
+        <nav v-if="store.user" aria-label="Principal" class="flex items-center">
+          <RouterLink
+            to="/"
+            class="px-2 py-2 text-sm font-semibold whitespace-nowrap no-underline border-b-2 sm:px-3"
+            :class="
+              route.path === '/'
+                ? 'text-blue-700 border-blue-700'
+                : 'text-slate-600 border-transparent'
+            "
+          >
+            Visão geral
+          </RouterLink>
           <RouterLink
             to="/desafios"
-            class="px-3 py-2 text-sm font-semibold no-underline border-b-2"
+            class="px-2 py-2 text-sm font-semibold whitespace-nowrap no-underline border-b-2 sm:px-3"
             :class="
               route.path.startsWith('/desafios')
                 ? 'text-blue-700 border-blue-700'

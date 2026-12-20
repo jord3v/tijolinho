@@ -13,7 +13,15 @@ import {
   setupSchema
 } from './validation'
 import { parseNotesCents, planBoxes, planWeeks52, type Difficulty } from '../shared/challenge'
-import type { ChallengeDeposit, ChallengeDetail, ChallengeSummary, PublicUser } from '../shared/types'
+import type {
+  ChallengeDeposit,
+  ChallengeDetail,
+  ChallengeSummary,
+  Overview,
+  OverviewNextDeposit,
+  OverviewRecentDeposit,
+  PublicUser
+} from '../shared/types'
 
 export interface Env {
   DB: D1Database
@@ -328,6 +336,62 @@ export function createApp() {
       summaries.push(summarize(challenge, await depositsOf(database, challenge.id)))
     }
     return c.json({ challenges: summaries })
+  })
+
+  // Resumo da Visão geral: agrega só os desafios do próprio usuário.
+  app.get('/api/overview', requireUser, async (c) => {
+    const database = db(c.env)
+    const rows = await database
+      .select()
+      .from(challenges)
+      .where(eq(challenges.userId, c.get('user').id))
+      .orderBy(desc(challenges.createdAt))
+    const summaries: ChallengeSummary[] = []
+    const recent: OverviewRecentDeposit[] = []
+    const nextCandidates: OverviewNextDeposit[] = []
+    for (const challenge of rows) {
+      const deposits = await depositsOf(database, challenge.id)
+      const summary = summarize(challenge, deposits)
+      summaries.push(summary)
+      if (summary.nextDeposit) {
+        nextCandidates.push({
+          challengeId: challenge.id,
+          challengeName: challenge.name,
+          type: summary.type,
+          deposit: summary.nextDeposit
+        })
+      }
+      for (const deposit of deposits) {
+        if (deposit.completedAt !== null) {
+          recent.push({
+            challengeId: challenge.id,
+            challengeName: challenge.name,
+            type: summary.type,
+            position: deposit.weekNumber,
+            amountCents: deposit.amountCents,
+            completedAt: deposit.completedAt
+          })
+        }
+      }
+    }
+    const totalSavedCents = summaries.reduce((sum, item) => sum + item.savedCents, 0)
+    const totalGoalCents = summaries.reduce((sum, item) => sum + item.totalCents, 0)
+    // Próximo depósito: o de data mais antiga (atrasado primeiro);
+    // caixinhas não têm data e só entram se não houver nenhum datado.
+    const dated = nextCandidates
+      .filter((item) => item.deposit.dueDate !== null)
+      .sort((a, b) => (a.deposit.dueDate ?? '').localeCompare(b.deposit.dueDate ?? ''))
+    const overview: Overview = {
+      totalSavedCents,
+      totalGoalCents,
+      remainingCents: totalGoalCents - totalSavedCents,
+      progressPercent:
+        totalGoalCents === 0 ? 0 : Math.round((totalSavedCents / totalGoalCents) * 1000) / 10,
+      challenges: summaries,
+      nextDeposit: dated[0] ?? nextCandidates[0] ?? null,
+      recentDeposits: recent.sort((a, b) => b.completedAt - a.completedAt).slice(0, 5)
+    }
+    return c.json({ overview })
   })
 
   app.post('/api/challenges', requireUser, async (c) => {

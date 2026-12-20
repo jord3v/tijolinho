@@ -25,7 +25,7 @@ async function submit() {
       body: JSON.stringify(form)
     })
     store.setSession(data.user)
-    await router.replace('/desafios')
+    await router.replace('/')
   } catch (error) {
     if (error instanceof ApiError && error.setupRequired) {
       await store.bootstrap(true)

@@ -4,7 +4,7 @@ import { useAppStore } from './stores/app'
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', redirect: '/desafios' },
+    { path: '/', name: 'overview', component: () => import('./views/OverviewView.vue'), meta: { requiresAuth: true } },
     { path: '/setup', name: 'setup', component: () => import('./views/SetupView.vue') },
     { path: '/login', name: 'login', component: () => import('./views/LoginView.vue') },
     {
@@ -31,7 +31,7 @@ export const router = createRouter({
       component: () => import('./views/ChallengeDetailView.vue'),
       meta: { requiresAuth: true }
     },
-    { path: '/:pathMatch(.*)*', redirect: '/desafios' }
+    { path: '/:pathMatch(.*)*', redirect: '/' }
   ]
 })
 
@@ -42,9 +42,9 @@ router.beforeEach(async (to) => {
     return to.name === 'setup' ? true : { name: 'setup' }
   }
   if (to.name === 'setup') {
-    return store.user ? { name: 'challenges' } : { name: 'login' }
+    return store.user ? { name: 'overview' } : { name: 'login' }
   }
   if (to.meta.requiresAuth && !store.user) return { name: 'login' }
-  if (to.name === 'login' && store.user) return { name: 'challenges' }
+  if (to.name === 'login' && store.user) return { name: 'overview' }
   return true
 })

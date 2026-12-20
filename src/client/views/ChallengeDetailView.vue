@@ -3,7 +3,8 @@
 // "Todos os desafios", cartão de cabeçalho com progresso; 52 semanas
 // agrupadas por mês com composição em cédulas e "atrasado";
 // caixinhas em grade de notas com ocultar as depositadas. Ao
-// confirmar o depósito, feedback discreto (check fino), sem festa.
+// confirmar o depósito, só o toast padrão de baixo (o Jorge pediu
+// para remover o cartão de celebração do centro da tela).
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '../api'
@@ -16,8 +17,8 @@ import DepositModal from '../components/DepositModal.vue'
 import NoteGroup from '../components/NoteGroup.vue'
 import ProgressBar from '../components/ProgressBar.vue'
 import BoxesDetail from '../components/BoxesDetail.vue'
-import DepositFeedback from '../components/DepositFeedback.vue'
 import { DIFFICULTY_LABELS } from '../../shared/challenge'
+import { ArrowLeft, Check, Pencil } from 'lucide-vue-next'
 
 const route = useRoute()
 const router = useRouter()
@@ -27,9 +28,8 @@ const loading = ref(true)
 const depositTarget = ref<ChallengeDeposit | null>(null)
 const undoPending = ref(false)
 const editing = ref(route.name === 'challenge-edit')
-const feedback = ref<{ amountCents: number; label: string; milestone: number | null } | null>(null)
 const justDoneId = ref<string | null>(null)
-let feedbackTimer: ReturnType<typeof setTimeout> | undefined
+let justDoneTimer: ReturnType<typeof setTimeout> | undefined
 const today = todayIso()
 
 const groups = computed(() => {
@@ -87,26 +87,16 @@ async function onToggleHide(hide: boolean) {
 
 function onDepositDone(updated: ChallengeDetail) {
   const deposit = depositTarget.value
-  const percentBefore = challenge.value?.progressPercent ?? 0
   challenge.value = updated
   depositTarget.value = null
+  // Sem cartão de celebração: o toast de baixo (DepositModal) é a única
+  // notificação; aqui só o preenchimento suave da semana/caixinha.
   if (deposit) {
-    const milestone =
-      [25, 50, 75, 100].find(
-        (mark) => percentBefore < mark && updated.progressPercent >= mark
-      ) ?? null
-    feedback.value = {
-      amountCents: deposit.amountCents,
-      label:
-        updated.type === 'weeks52' ? `Semana ${deposit.position}` : `Caixinha ${deposit.position}`,
-      milestone
-    }
     justDoneId.value = deposit.id
-    clearTimeout(feedbackTimer)
-    feedbackTimer = setTimeout(() => {
-      feedback.value = null
+    clearTimeout(justDoneTimer)
+    justDoneTimer = setTimeout(() => {
       justDoneId.value = null
-    }, 2200)
+    }, 900)
   }
 }
 
@@ -158,20 +148,7 @@ async function onDeleted() {
         to="/desafios"
         class="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent)]"
       >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="m12 19-7-7 7-7" />
-          <path d="M19 12H5" />
-        </svg>
+        <ArrowLeft :size="16" aria-hidden="true" />
         Todos os desafios
       </RouterLink>
 
@@ -193,22 +170,7 @@ async function onDeleted() {
             </span>
             <button type="button" class="btn-ghost-outline" @click="editing = true">
               <span class="inline-flex items-center gap-1.5">
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"
-                  />
-                  <path d="m15 5 4 4" />
-                </svg>
+                <Pencil :size="14" aria-hidden="true" />
                 Editar
               </span>
             </button>
@@ -268,21 +230,7 @@ async function onDeleted() {
               <span class="text-[11px] font-medium text-[var(--dim)]">
                 Sem. {{ deposit.position }}
               </span>
-              <svg
-                v-if="deposit.completedAt !== null"
-                width="13"
-                height="13"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-                :style="{ color: 'var(--income)' }"
-              >
-                <path d="M20 6 9 17l-5-5" />
-              </svg>
+              <Check v-if="deposit.completedAt !== null" :size="13" :stroke-width="2.5" aria-hidden="true" :style="{ color: 'var(--income)' }" />
             </span>
             <span class="tnum block text-sm font-semibold text-[var(--text)]">
               {{ formatCents(deposit.amountCents) }}
@@ -333,13 +281,6 @@ async function onDeleted() {
           @close="closeEdit"
         />
       </Modal>
-
-      <DepositFeedback
-        v-if="feedback"
-        :amount-cents="feedback.amountCents"
-        :label="feedback.label"
-        :milestone="feedback.milestone"
-      />
     </div>
   </main>
 </template>

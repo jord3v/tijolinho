@@ -7,6 +7,7 @@ import { computed, ref } from 'vue'
 import { formatCents } from '../utils'
 import type { ChallengeDeposit, ChallengeDetail } from '../../shared/types'
 import { NOTE_IMAGES } from '../notes'
+import { Check, X } from 'lucide-vue-next'
 
 const props = defineProps<{
   challenge: ChallengeDetail
@@ -77,27 +78,16 @@ const visible = computed(() =>
             :style="{ background: 'var(--income)' }"
             aria-hidden="true"
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M20 6 9 17l-5-5" />
-            </svg>
+            <Check :size="14" :stroke-width="2.5" aria-hidden="true" />
           </span>
           <button
             type="button"
             :aria-label="`Desfazer depósito da caixinha ${d.position} de ${formatCents(d.amountCents)}`"
-            class="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/45 text-sm text-white"
+            class="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/45 text-white"
             :disabled="undoPending"
             @click="emit('undo', d)"
           >
-            ×
+            <X :size="14" :stroke-width="2.5" aria-hidden="true" />
           </button>
         </div>
         <button

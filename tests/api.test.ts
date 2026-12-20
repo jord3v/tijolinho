@@ -499,6 +499,75 @@ describe('desafio de caixinhas', () => {
   })
 })
 
+describe('visão geral', () => {
+  it('resume totais, próximo depósito e recentes só do próprio usuário', async () => {
+    expect((await request('/api/overview')).status).toBe(401)
+
+    const created = await request('/api/challenges', {
+      method: 'POST',
+      cookie,
+      body: {
+        type: 'weeks52',
+        name: 'Visão geral teste',
+        initialAmountCents: 1000,
+        startDate: '2026-01-05',
+        depositWeekday: 1
+      }
+    })
+    expect(created.status).toBe(201)
+    const weeksId = created.body.challenge.id
+    const first = created.body.challenge.deposits[0]
+    const marked = await request(`/api/challenges/${weeksId}/deposits/${first.id}`, {
+      method: 'PATCH',
+      cookie,
+      body: { completed: true, completedDate: '2026-01-05' }
+    })
+    expect(marked.status).toBe(200)
+
+    const res = await request('/api/overview', { cookie })
+    expect(res.status).toBe(200)
+    const overview = res.body.overview
+    // Caixinhas existentes (sem depósito feito) + este desafio.
+    expect(overview.challenges).toHaveLength(2)
+    expect(overview.totalSavedCents).toBe(1000)
+    expect(overview.totalGoalCents).toBeGreaterThan(1000 * 1378)
+    expect(overview.remainingCents).toBe(overview.totalGoalCents - 1000)
+    expect(overview.progressPercent).toBeGreaterThan(0)
+    // Próximo depósito datado: semana 2, antes de qualquer caixinha.
+    expect(overview.nextDeposit.challengeId).toBe(weeksId)
+    expect(overview.nextDeposit.deposit.position).toBe(2)
+    expect(overview.nextDeposit.deposit.dueDate).toBeTruthy()
+    expect(overview.recentDeposits).toHaveLength(1)
+    expect(overview.recentDeposits[0]).toMatchObject({
+      challengeId: weeksId,
+      type: 'weeks52',
+      position: 1,
+      amountCents: 1000
+    })
+
+    // Outro usuário não vê nada disso.
+    const otherId = crypto.randomUUID()
+    const now = Date.now()
+    await testEnv.DB.prepare(
+      `INSERT INTO users (id, name, email, password_hash, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?5)`
+    )
+      .bind(otherId, 'Quarta Pessoa', 'quarta@example.com', await hashPassword('outra-senha-3'), now)
+      .run()
+    const token = randomToken()
+    await testEnv.DB.prepare(
+      `INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (?1, ?2, ?3, ?4)`
+    )
+      .bind(await sha256Hex(token), otherId, now + 60_000, now)
+      .run()
+    const other = await request('/api/overview', { cookie: `guardei_session=${token}` })
+    expect(other.body.overview.challenges).toHaveLength(0)
+    expect(other.body.overview.totalSavedCents).toBe(0)
+    expect(other.body.overview.nextDeposit).toBeNull()
+    expect(other.body.overview.recentDeposits).toHaveLength(0)
+  })
+})
+
 describe('limite de tentativas de login', () => {
   it('bloqueia temporariamente após falhas repetidas', async () => {
     await request('/api/auth/logout', { method: 'POST', body: {}, cookie })

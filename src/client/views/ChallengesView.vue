@@ -14,6 +14,7 @@ import { DIFFICULTY_LABELS, type ChallengeType } from '../../shared/challenge'
 import Modal from '../components/Modal.vue'
 import ChallengeForm from '../components/ChallengeForm.vue'
 import ProgressBar from '../components/ProgressBar.vue'
+import { PiggyBank } from 'lucide-vue-next'
 
 const route = useRoute()
 const router = useRouter()
@@ -168,24 +169,13 @@ async function onDeleted() {
         v-if="tabChallenges.length === 0"
         class="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-10 text-center"
       >
-        <svg
-          class="mx-auto text-[var(--accent)]"
-          width="32"
-          height="32"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
+        <span
+          class="mx-auto flex h-16 w-16 items-center justify-center rounded-full"
+          style="background: var(--accent-soft); color: var(--accent)"
           aria-hidden="true"
         >
-          <path
-            d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-1.4c.9.3 1.9.4 3 .4s2.1-.1 3-.4V20a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-4c1-.5 1.7-1 2-2h2a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2c0-1.2-1.4-2-3-2z"
-          />
-          <path d="M2 9v1c0 1.1.9 2 2 2h1" />
-          <path d="M16 11h.01" />
-        </svg>
+          <PiggyBank :size="34" :stroke-width="1.8" />
+        </span>
         <p v-if="activeTab === 'weeks'" class="mx-auto mt-3 max-w-md text-sm text-[var(--dim)]">
           No desafio das <strong>52 semanas</strong>, você guarda um valor que cresce toda semana:
           na semana 1 guarda o valor inicial, na semana 2 o dobro, e assim por diante até a

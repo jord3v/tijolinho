@@ -2,6 +2,7 @@
 // Mesmo modal do Controle Financeiro Pessoal: folha inferior no
 // celular, cartão centralizado no desktop, fecha com Esc ou toque fora.
 import { onMounted, onUnmounted } from 'vue'
+import { X } from 'lucide-vue-next'
 
 defineProps<{ title: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -34,10 +35,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
         <button
           type="button"
           aria-label="Fechar"
-          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xl text-[var(--dim)] hover:bg-[var(--surface-2)]"
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--dim)] hover:bg-[var(--surface-2)]"
           @click="emit('close')"
         >
-          ×
+          <X :size="18" aria-hidden="true" />
         </button>
       </div>
       <slot />

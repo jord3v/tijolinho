@@ -322,35 +322,6 @@ body { background: var(--bg); color: var(--text); }
 .auth-head { margin-bottom: 1.25rem; }
 .auth-head p { color: var(--dim); }
 
-/* feedback de depósito: check fino desenhado, cartão discreto */
-.deposit-feedback {
-  position: fixed; left: 50%; top: 4.75rem; z-index: 70;
-  transform: translateX(-50%);
-  display: flex; align-items: center; gap: .75rem;
-  background: #fff; border: 1px solid var(--border); border-radius: .75rem;
-  padding: .75rem 1rem; box-shadow: 0 10px 30px rgb(15 23 42 / .14);
-  max-width: min(24rem, calc(100vw - 2rem));
-  animation: feedback-in .3s ease both;
-}
-@keyframes feedback-in {
-  from { opacity: 0; transform: translate(-50%, -8px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
-}
-.deposit-feedback-check { width: 2rem; height: 2rem; flex: none; }
-.check-circle {
-  stroke: var(--income); stroke-width: 2.5;
-  stroke-dasharray: 151; stroke-dashoffset: 151;
-  animation: draw .45s ease-out forwards;
-}
-.check-mark {
-  stroke: var(--income); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
-  stroke-dasharray: 36; stroke-dashoffset: 36;
-  animation: draw .3s ease-out .35s forwards;
-}
-@keyframes draw { to { stroke-dashoffset: 0; } }
-.deposit-feedback-title { margin: 0; font-weight: 700; color: var(--text); }
-.deposit-feedback-sub { margin: .125rem 0 0; font-size: .8125rem; color: var(--dim); }
-
 /* semana/caixinha recém-depositada: preenchimento suave, sem bounce */
 @keyframes just-done {
   from { transform: scale(1); }

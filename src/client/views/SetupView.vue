@@ -68,7 +68,7 @@ async function submit() {
     })
     store.setSession(data.user)
     store.toast('Conta criada. Bem-vindo ao Guardei!')
-    await router.replace('/desafios')
+    await router.replace('/')
   } catch (error) {
     if (error instanceof ApiError && Object.keys(error.fields).length) {
       Object.assign(errors, error.fields)

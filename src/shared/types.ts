@@ -47,3 +47,29 @@ export interface ChallengeSummary {
 export interface ChallengeDetail extends ChallengeSummary {
   deposits: ChallengeDeposit[]
 }
+
+export interface OverviewNextDeposit {
+  challengeId: string
+  challengeName: string
+  type: ChallengeType
+  deposit: ChallengeDeposit
+}
+
+export interface OverviewRecentDeposit {
+  challengeId: string
+  challengeName: string
+  type: ChallengeType
+  position: number
+  amountCents: number
+  completedAt: number
+}
+
+export interface Overview {
+  totalSavedCents: number
+  totalGoalCents: number
+  remainingCents: number
+  progressPercent: number
+  challenges: ChallengeSummary[]
+  nextDeposit: OverviewNextDeposit | null
+  recentDeposits: OverviewRecentDeposit[]
+}
