@@ -4,3 +4,5 @@
 export const GITHUB_URL = 'https://github.com/jord3v/guardei'
 export const DEPLOY_URL =
   'https://deploy.workers.cloudflare.com/?url=https://github.com/jord3v/guardei'
+// Badge oficial (gradient) servido pela própria Cloudflare.
+export const DEPLOY_BUTTON_IMG = 'https://deploy.workers.cloudflare.com/button'

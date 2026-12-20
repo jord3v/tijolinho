@@ -75,8 +75,7 @@ export interface Overview {
   medals: MedalsSummary
 }
 
-/** Medalha já conquistada. Bloqueadas nunca atravessam a API:
- *  nome, requisito e progresso ficam só no servidor. */
+/** Medalha já conquistada, com o feito e a data. */
 export interface EarnedMedal {
   id: string
   name: string
@@ -94,6 +93,36 @@ export interface MedalsSummary {
   recent: EarnedMedal[]
 }
 
+/** Medalha ainda não conquistada: só nome e ícone (cinza na tela).
+ *  Requisito, progresso e data nunca atravessam a API. */
+export interface LockedMedal {
+  name: string
+  icon: string
+}
+
 export interface MedalsGallery extends MedalsSummary {
   earned: EarnedMedal[]
+  locked: LockedMedal[]
+}
+
+export type NotificationType =
+  | 'medal_unlocked'
+  | 'challenge_completed'
+  | 'deposit_due'
+  | 'deposit_overdue'
+  | 'streak_risk'
+
+export interface AppNotification {
+  id: string
+  type: NotificationType
+  title: string
+  body: string
+  href: string
+  readAt: number | null
+  createdAt: number
+}
+
+export interface NotificationsPage {
+  notifications: AppNotification[]
+  unreadCount: number
 }

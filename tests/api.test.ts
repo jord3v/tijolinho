@@ -858,7 +858,7 @@ describe('medalhas de economia (requisitos ocultos)', () => {
   let medalChallengeId = ''
   let medalDepositIds: string[] = []
 
-  it('exige login e não vaza nome/requisito das bloqueadas', async () => {
+  it('exige login e das bloqueadas só entrega nome e ícone', async () => {
     const unauthenticated = await request('/api/medals')
     expect(unauthenticated.status).toBe(401)
 
@@ -884,9 +884,15 @@ describe('medalhas de economia (requisitos ocultos)', () => {
     expect(gallery.body.medals.total).toBeGreaterThanOrEqual(30)
     expect(gallery.body.medals.earned).toHaveLength(0)
     expect(gallery.body.medals.secretCount).toBe(gallery.body.medals.total)
-    // Nada das bloqueadas atravessa a API: nem nome, nem descrição.
+    // Bloqueadas: nome e ícone (cinza na tela), nunca requisito,
+    // descrição, progresso ou data.
+    expect(gallery.body.medals.locked).toHaveLength(gallery.body.medals.total)
+    expect(gallery.body.medals.locked.map((m: any) => m.name)).toContain('Cofre-forte')
+    for (const locked of gallery.body.medals.locked) {
+      expect(Object.keys(locked).sort()).toEqual(['icon', 'name'])
+    }
     const payload = JSON.stringify(gallery.body)
-    for (const hidden of ['Cofre-forte', 'Imparável', 'Mestre das caixinhas', 'Primeiro depósito']) {
+    for (const hidden of ['Guardou R$ 10.000', '12 semanas seguidas', '100 caixinhas']) {
       expect(payload).not.toContain(hidden)
     }
   })
@@ -925,7 +931,8 @@ describe('medalhas de economia (requisitos ocultos)', () => {
     expect(gallery.body.medals.secretCount).toBe(
       gallery.body.medals.total - gallery.body.medals.earnedCount
     )
-    expect(JSON.stringify(gallery.body)).not.toContain('Cofre-forte')
+    expect(gallery.body.medals.locked.map((m: any) => m.name)).toContain('Cofre-forte')
+    expect(JSON.stringify(gallery.body)).not.toContain('Guardou R$ 10.000')
 
     const overview = await request('/api/overview', { cookie: medalCookie })
     expect(overview.body.overview.medals.earnedCount).toBe(names.length)
@@ -953,7 +960,7 @@ describe('medalhas de economia (requisitos ocultos)', () => {
     expect(unlocked).toContain('Metade do caminho')
   })
 
-  it('sacar recalcula: medalha volta a secreta', async () => {
+  it('sacar recalcula: medalha volta a bloqueada (cinza)', async () => {
     const undone = await request(`/api/challenges/${medalChallengeId}/deposits/undo-batch`, {
       method: 'POST',
       cookie: medalCookie,
@@ -966,7 +973,7 @@ describe('medalhas de economia (requisitos ocultos)', () => {
     expect(names).not.toContain('Primeiro depósito')
     expect(names).not.toContain('Mil guardados')
     expect(names).toContain('Primeiro passo')
-    expect(JSON.stringify(gallery.body)).not.toContain('Mil guardados')
+    expect(gallery.body.medals.locked.map((m: any) => m.name)).toContain('Mil guardados')
   })
 })
 

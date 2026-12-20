@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { api } from '../api'
-import type { PublicUser } from '../../shared/types'
+import type { NotificationsPage, PublicUser } from '../../shared/types'
 
 interface Toast {
   id: number
@@ -18,6 +18,7 @@ export const useAppStore = defineStore('app', {
     loaded: false,
     setupRequired: false,
     user: null as PublicUser | null,
+    unreadNotifications: 0,
     toasts: [] as Toast[]
   }),
   actions: {
@@ -28,6 +29,18 @@ export const useAppStore = defineStore('app', {
       this.user = data.user
       this.loaded = true
     },
+    async refreshUnreadNotifications() {
+      if (!this.user) {
+        this.unreadNotifications = 0
+        return
+      }
+      try {
+        const page = await api<NotificationsPage>('/api/notifications?filter=unread')
+        this.unreadNotifications = page.unreadCount
+      } catch {
+        // Sino é acessório: falha de rede não vira toast nem trava a tela.
+      }
+    },
     setSession(user: PublicUser) {
       this.user = user
       this.setupRequired = false
@@ -36,6 +49,7 @@ export const useAppStore = defineStore('app', {
     async logout() {
       await api('/api/auth/logout', { method: 'POST', body: '{}' }).catch(() => undefined)
       this.user = null
+      this.unreadNotifications = 0
     },
     toast(message: string, error = false) {
       const id = Date.now() + Math.random()

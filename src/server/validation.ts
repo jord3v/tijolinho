@@ -32,6 +32,17 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Informe a senha.').max(128, 'Use no máximo 128 caracteres.')
 })
 
+// Data de depósito não pode ser futura (além de amanhã, por fuso):
+// registrar depósito "do futuro" distorceria medalhas e sequência.
+const completedDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe a data do depósito.')
+  .refine((value) => parseDate(value) !== null, 'Informe uma data válida.')
+  .refine(
+    (value) => value <= new Date(Date.now() + 86_400_000).toISOString().slice(0, 10),
+    'A data do depósito não pode ser futura.'
+  )
+
 const challengeName = z
   .string()
   .trim()
@@ -93,11 +104,7 @@ export const depositToggleSchema = z.object({
   completed: z.boolean(),
   // Data do depósito informada no modal (como no Controle Financeiro
   // Pessoal). Opcional e aditivo: sem ela, vale o instante do clique.
-  completedDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe a data do depósito.')
-    .refine((value) => parseDate(value) !== null, 'Informe uma data válida.')
-    .optional()
+  completedDate: completedDateSchema.optional()
 })
 
 // IDs de uma seleção múltipla: teto de 500 acompanha o máximo de
@@ -112,11 +119,7 @@ const depositIdsSchema = z
 // mesmo desafio marcados de uma vez, com uma data para todos.
 export const depositBatchSchema = z.object({
   depositIds: depositIdsSchema,
-  completedDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe a data do depósito.')
-    .refine((value) => parseDate(value) !== null, 'Informe uma data válida.')
-    .optional()
+  completedDate: completedDateSchema.optional()
 })
 
 // Desmarcar em lote: vários depósitos já feitos do mesmo desafio

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Ícone Lucide da medalha conquistada. O servidor manda só o nome do
-// ícone das conquistadas; medalha secreta nem ícone revela.
+// ícone da medalha; nas bloqueadas aparece em cinza.
 import { computed, type Component } from 'vue'
 import {
   Award,

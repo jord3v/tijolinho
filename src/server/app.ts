@@ -1,9 +1,16 @@
 import { Hono, type Context, type Next } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, or } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { hashPassword, randomToken, sha256Hex, verifyPassword } from './auth'
-import { challengeDeposits, challenges, loginAttempts, sessions, userMedals, users } from './schema'
+import { challengeDeposits, challenges, loginAttempts, notifications, sessions, userMedals, users } from './schema'
+import {
+  listNotifications,
+  notifyChallengeCompleted,
+  notifyMedalsUnlocked,
+  syncDueNotifications,
+  syncStreakRiskNotification
+} from './notifications'
 import { evaluateMedals, type EarnedMedal, type MedalsEvaluation } from './medals'
 import {
   challengePreferencesSchema,
@@ -106,6 +113,24 @@ export function createApp() {
   // assets e não recebe esta CSP, para nunca bloquear os scripts do app.
   app.use('/api/*', async (c, next) => {
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+      // Corpo com teto: nenhum endpoint daqui precisa de payload grande
+      // (o maior é a seleção de 500 IDs). Sem teto, um cliente poderia
+      // mandar megabytes para o Worker só para gastar recurso.
+      const contentLength = Number(c.req.header('Content-Length') ?? 0)
+      if (contentLength > 65_536) {
+        return c.json({ error: 'Requisição muito grande.' }, 413)
+      }
+      // Content-Length nem sempre vem (chunked): mede o corpo de
+      // verdade num clone, sem consumir o original da rota.
+      const bodyText = await c.req.raw.clone().text().catch(() => '')
+      if (bodyText.length > 65_536) {
+        return c.json({ error: 'Requisição muito grande.' }, 413)
+      }
+      // CSRF em camadas: SameSite=Lax no cookie + Origin conferida +
+      // Sec-Fetch-Site quando o navegador o envia.
+      if (c.req.header('Sec-Fetch-Site') === 'cross-site') {
+        return c.json({ error: 'Origem não permitida.' }, 403)
+      }
       const origin = c.req.header('Origin')
       if (origin) {
         try {
@@ -166,6 +191,18 @@ export function createApp() {
       path: '/',
       maxAge: SESSION_TTL_MS / 1000
     })
+  }
+
+  // Limpeza oportunista: sessões expiradas e tentativas antigas não
+  // ficam acumulando no banco da instância para sempre.
+  async function cleanupAuthTables(database: Db): Promise<void> {
+    const now = Date.now()
+    await database.batch([
+      database.delete(sessions).where(lt(sessions.expiresAt, now)),
+      database
+        .delete(loginAttempts)
+        .where(lt(loginAttempts.createdAt, now - 30 * 24 * 60 * 60 * 1000))
+    ])
   }
 
   async function requireUser(c: AppContext, next: Next) {
@@ -338,6 +375,7 @@ export function createApp() {
       return c.json({ error: 'Confira os campos destacados.', fields: fieldErrors(parsed.error) }, 422)
     }
     const database = db(c.env)
+    await cleanupAuthTables(database)
     if ((await userCount(database)) === 0) {
       return c.json(
         { error: 'Configure sua instância para criar o primeiro usuário.', setupRequired: true },
@@ -485,16 +523,82 @@ export function createApp() {
     return c.json({ overview })
   })
 
-  // Galeria de medalhas: só as conquistadas atravessam a API.
-  // Bloqueadas viram apenas a contagem de secretas — sem nome, sem
-  // requisito, sem progresso (requisitos ocultos, pedido do Jorge).
+  // Galeria de medalhas: conquistadas com feito e data; bloqueadas
+  // só com nome e ícone (cinza na tela). Requisito e progresso nunca
+  // atravessam a API (requisitos ocultos, pedido do Jorge).
   app.get('/api/medals', requireUser, async (c) => {
     const { evaluation } = await syncMedals(db(c.env), c.get('user').id)
     const gallery: MedalsGallery = {
       ...medalsSummary(evaluation),
-      earned: evaluation.earned
+      earned: evaluation.earned,
+      locked: evaluation.locked
     }
     return c.json({ medals: gallery })
+  })
+
+  // Central de notificações: consultar gera os avisos de vencimento
+  // e sequência em risco (deduplicados), sem cron nem push.
+  app.get('/api/notifications', requireUser, async (c) => {
+    const database = db(c.env)
+    const userId = c.get('user').id
+    await syncDueNotifications(database, userId)
+    const { evaluation } = await syncMedals(database, userId)
+    const lastDeposit = await database
+      .select({ completedAt: challengeDeposits.completedAt })
+      .from(challengeDeposits)
+      .innerJoin(challenges, eq(challengeDeposits.challengeId, challenges.id))
+      .where(and(eq(challenges.userId, userId), isNotNull(challengeDeposits.completedAt)))
+      .orderBy(desc(challengeDeposits.completedAt))
+      .limit(1)
+    const now = new Date()
+    const sunday = new Date(now)
+    sunday.setUTCDate(now.getUTCDate() - now.getUTCDay())
+    sunday.setUTCHours(0, 0, 0, 0)
+    const hasDepositThisWeek = (lastDeposit[0]?.completedAt ?? 0) >= sunday.getTime()
+    await syncStreakRiskNotification(database, userId, evaluation.currentStreak, hasDepositThisWeek)
+    const onlyUnread = c.req.query('filter') === 'unread'
+    const page = await listNotifications(database, userId, onlyUnread, 100)
+    return c.json(page)
+  })
+
+  app.patch('/api/notifications/:id/read', requireUser, async (c) => {
+    const database = db(c.env)
+    const updated = await database
+      .update(notifications)
+      .set({ readAt: Date.now() })
+      .where(
+        and(
+          eq(notifications.id, c.req.param('id') ?? ''),
+          eq(notifications.userId, c.get('user').id),
+          isNull(notifications.readAt)
+        )
+      )
+      .returning({ id: notifications.id })
+    if (updated.length === 0) {
+      // Já lida ou de outro usuário: não revela qual dos dois.
+      const existing = await database
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(
+          and(
+            eq(notifications.id, c.req.param('id') ?? ''),
+            eq(notifications.userId, c.get('user').id)
+          )
+        )
+        .limit(1)
+      if (existing.length === 0) return c.json({ error: 'Notificação não encontrada.' }, 404)
+    }
+    const page = await listNotifications(database, c.get('user').id, false, 1)
+    return c.json({ ok: true, unreadCount: page.unreadCount })
+  })
+
+  app.post('/api/notifications/read-all', requireUser, async (c) => {
+    const database = db(c.env)
+    await database
+      .update(notifications)
+      .set({ readAt: Date.now() })
+      .where(and(eq(notifications.userId, c.get('user').id), isNull(notifications.readAt)))
+    return c.json({ ok: true, unreadCount: 0 })
   })
 
   app.post('/api/challenges', requireUser, async (c) => {
@@ -503,6 +607,13 @@ export function createApp() {
       return c.json({ error: 'Confira os campos destacados.', fields: fieldErrors(parsed.error) }, 422)
     }
     const database = db(c.env)
+    const existingCount = await database
+      .select({ value: count() })
+      .from(challenges)
+      .where(eq(challenges.userId, c.get('user').id))
+    if ((existingCount[0]?.value ?? 0) >= 100) {
+      return c.json({ error: 'Limite de 100 desafios por usuário atingido.' }, 422)
+    }
     const now = Date.now()
     const data = parsed.data
     const challenge: ChallengeRow =
@@ -566,6 +677,7 @@ export function createApp() {
       ...depositInserts(database, depositRows)
     ])
     const { newly: unlockedMedals } = await syncMedals(database, c.get('user').id)
+    await notifyMedalsUnlocked(database, c.get('user').id, unlockedMedals)
     const detail: ChallengeDetail = {
       ...summarize(challenge, depositRows),
       deposits: depositRows.map(depositFromRow)
@@ -765,9 +877,20 @@ export function createApp() {
           )
       )
     }
+    const wasComplete = existing.every((deposit) => deposit.completedAt !== null)
     await database.batch(statements as [(typeof statements)[number], ...typeof statements])
     const { newly: unlockedMedals } = await syncMedals(database, c.get('user').id)
+    await notifyMedalsUnlocked(database, c.get('user').id, unlockedMedals)
     const deposits = await depositsOf(database, challenge.id)
+    if (!wasComplete && deposits.every((deposit) => deposit.completedAt !== null)) {
+      await notifyChallengeCompleted(
+        database,
+        c.get('user').id,
+        challenge.id,
+        challenge.name,
+        Math.max(...deposits.map((deposit) => deposit.completedAt as number))
+      )
+    }
     const detail: ChallengeDetail = {
       ...summarize(challenge, deposits),
       deposits: deposits.map(depositFromRow)
@@ -861,13 +984,31 @@ export function createApp() {
       : parsed.data.completedDate
         ? Date.parse(`${parsed.data.completedDate}T12:00:00Z`)
         : Date.now()
+    const before = await depositsOf(database, challenge.id)
+    const wasComplete = before.every((deposit) => deposit.completedAt !== null)
     if (parsed.data.completed) await syncMedals(database, c.get('user').id)
     await database
       .update(challengeDeposits)
       .set({ completedAt })
       .where(eq(challengeDeposits.id, rows[0].id))
     const { newly: unlockedMedals } = await syncMedals(database, c.get('user').id)
+    if (parsed.data.completed) {
+      await notifyMedalsUnlocked(database, c.get('user').id, unlockedMedals)
+    }
     const deposits = await depositsOf(database, challenge.id)
+    if (
+      parsed.data.completed &&
+      !wasComplete &&
+      deposits.every((deposit) => deposit.completedAt !== null)
+    ) {
+      await notifyChallengeCompleted(
+        database,
+        c.get('user').id,
+        challenge.id,
+        challenge.name,
+        Math.max(...deposits.map((deposit) => deposit.completedAt as number))
+      )
+    }
     const detail: ChallengeDetail = {
       ...summarize(challenge, deposits),
       deposits: deposits.map(depositFromRow)

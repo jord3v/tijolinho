@@ -89,7 +89,7 @@ export const challengeDeposits = sqliteTable(
 )
 
 // Medalhas conquistadas (recalculadas do estado real dos depósitos;
-// sacar pode remover a linha e a medalha volta a secreta).
+// sacar pode remover a linha e a medalha volta a bloqueada).
 export const userMedals = sqliteTable(
   'user_medals',
   {
@@ -102,5 +102,30 @@ export const userMedals = sqliteTable(
   (table) => [
     primaryKey({ columns: [table.userId, table.medalId] }),
     index('user_medals_user_idx').on(table.userId)
+  ]
+)
+
+// Central de notificações: avisos persistidos por usuário, deduplicados
+// pela chave (dedupe_key) para o mesmo evento não virar spam ao abrir
+// o app várias vezes. Sem push/e-mail: a central é dentro do app.
+export const notifications = sqliteTable(
+  'notifications',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    href: text('href').notNull(),
+    dedupeKey: text('dedupe_key').notNull(),
+    readAt: integer('read_at'),
+    createdAt: integer('created_at').notNull()
+  },
+  (table) => [
+    uniqueIndex('notifications_user_dedupe_idx').on(table.userId, table.dedupeKey),
+    index('notifications_user_created_idx').on(table.userId, table.createdAt),
+    index('notifications_user_read_idx').on(table.userId, table.readAt)
   ]
 )

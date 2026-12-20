@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// Galeria de medalhas com requisitos ocultos: conquistadas aparecem
-// com nome, feito e data; as demais são só silhueta com cadeado e
-// "Medalha secreta" — sem nome, sem requisito, sem progresso. A API
-// nem entrega os dados das bloqueadas.
+// Galeria de medalhas com requisitos ocultos: conquistadas coloridas
+// com feito e data; as demais mostram nome e ícone em cinza (para
+// identificar a medalha), sem requisito nem progresso — a API nem
+// entrega esses dados das bloqueadas.
 import { onMounted, ref } from 'vue'
-import { Flame, Lock, Medal } from 'lucide-vue-next'
+import { Flame, Medal } from 'lucide-vue-next'
 import { api } from '../api'
 import { useAppStore } from '../stores/app'
 import type { MedalsGallery } from '../../shared/types'
@@ -38,8 +38,8 @@ onMounted(async () => {
     <div class="min-w-0">
       <h1 class="font-display text-xl font-bold break-words text-[var(--text)]">Medalhas</h1>
       <p class="mt-0.5 text-sm text-[var(--dim)]">
-        Conquistas dos seus depósitos de verdade. As que faltam são secretas: continue guardando e
-        elas se revelam.
+        Conquistas dos seus depósitos de verdade. As cinzas ainda faltam — o requisito é segredo,
+        continue guardando.
       </p>
     </div>
 
@@ -86,7 +86,7 @@ onMounted(async () => {
           </div>
         </div>
         <p class="ml-auto max-w-56 text-xs text-[var(--dim)]">
-          Sacar um depósito recalcula as medalhas: o que foi desfeito volta a ser segredo.
+          Sacar um depósito recalcula as medalhas: o que foi desfeito volta a ficar cinza.
         </p>
       </section>
 
@@ -111,19 +111,19 @@ onMounted(async () => {
           </p>
         </li>
         <li
-          v-for="n in gallery.secretCount"
-          :key="`secret-${n}`"
+          v-for="medal in gallery.locked"
+          :key="medal.name"
           class="rounded-[var(--radius)] border border-dashed border-[var(--border)] bg-[var(--surface)] p-4"
-          aria-label="Medalha secreta ainda não conquistada"
+          :aria-label="`${medal.name} — ainda não conquistada`"
         >
           <span
-            class="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--surface-2)] text-[var(--dim)]"
+            class="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--surface-2)] text-slate-400 grayscale"
             aria-hidden="true"
           >
-            <Lock :size="20" />
+            <MedalIcon :name="medal.icon" :size="22" />
           </span>
-          <p class="mt-3 text-sm font-semibold text-[var(--dim)]">Medalha secreta</p>
-          <p class="mt-0.5 text-xs text-[var(--dim)]">Continue guardando para revelar.</p>
+          <p class="mt-3 text-sm font-semibold text-slate-400">{{ medal.name }}</p>
+          <p class="mt-0.5 text-xs text-slate-400">Ainda não conquistada</p>
         </li>
       </ul>
     </template>

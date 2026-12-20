@@ -82,7 +82,7 @@ async function submit() {
           </li>
           <li class="flex items-center gap-2">
             <ShieldCheck :size="16" class="shrink-0 text-[var(--accent)]" aria-hidden="true" />
-            Medalhas secretas para manter a constância.
+            Medalhas de economia para manter a constância.
           </li>
         </ul>
         <div class="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">

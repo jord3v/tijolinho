@@ -3,6 +3,7 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { useAppStore } from './stores/app'
 import { PiggyBank } from 'lucide-vue-next'
 import Toasts from './components/Toasts.vue'
+import NotificationsBell from './components/NotificationsBell.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -24,7 +25,7 @@ const publicRoute = () =>
   <div class="min-h-screen">
     <header v-if="!publicRoute()" class="bg-white border-b border-slate-200 sticky top-0" style="z-index: 40">
       <div
-        class="flex items-center gap-2 px-4 sm:gap-4 md:px-6"
+        class="flex items-center gap-1 px-3 sm:gap-4 sm:px-4 md:px-6"
         style="min-height: 4rem; max-width: 72rem; margin: 0 auto"
       >
         <RouterLink
@@ -38,7 +39,7 @@ const publicRoute = () =>
         <nav v-if="store.user" aria-label="Principal" class="flex items-center">
           <RouterLink
             to="/"
-            class="px-2 py-2 text-sm font-semibold whitespace-nowrap no-underline border-b-2 sm:px-3"
+            class="px-1.5 py-2 text-[13px] font-semibold whitespace-nowrap no-underline border-b-2 sm:px-3 sm:text-sm"
             :class="
               route.path === '/'
                 ? 'text-blue-700 border-blue-700'
@@ -49,7 +50,7 @@ const publicRoute = () =>
           </RouterLink>
           <RouterLink
             to="/desafios"
-            class="px-2 py-2 text-sm font-semibold whitespace-nowrap no-underline border-b-2 sm:px-3"
+            class="px-1.5 py-2 text-[13px] font-semibold whitespace-nowrap no-underline border-b-2 sm:px-3 sm:text-sm"
             :class="
               route.path.startsWith('/desafios')
                 ? 'text-blue-700 border-blue-700'
@@ -60,7 +61,7 @@ const publicRoute = () =>
           </RouterLink>
           <RouterLink
             to="/medalhas"
-            class="px-2 py-2 text-sm font-semibold whitespace-nowrap no-underline border-b-2 sm:px-3"
+            class="px-1.5 py-2 text-[13px] font-semibold whitespace-nowrap no-underline border-b-2 sm:px-3 sm:text-sm"
             :class="
               route.path.startsWith('/medalhas')
                 ? 'text-blue-700 border-blue-700'
@@ -70,12 +71,13 @@ const publicRoute = () =>
             Medalhas
           </RouterLink>
         </nav>
-        <div v-if="store.user" class="flex items-center gap-3" style="margin-left: auto">
+        <div v-if="store.user" class="flex items-center gap-2 sm:gap-3" style="margin-left: auto">
+          <NotificationsBell />
           <div class="text-right hidden sm:block">
             <p class="text-sm font-semibold" style="margin: 0">{{ store.user.name }}</p>
             <p class="text-xs text-slate-500" style="margin: 0">{{ store.user.email }}</p>
           </div>
-          <button type="button" class="btn btn-outline" @click="logout">Sair</button>
+          <button type="button" class="btn btn-outline px-2.5 sm:px-4" @click="logout">Sair</button>
         </div>
       </div>
     </header>

@@ -3,11 +3,11 @@
 // As 14 primeiras são as mesmas do Controle Financeiro Pessoal
 // (mesmos nomes, descrições e ícones); as demais expandem para os
 // dois tipos de desafio daqui. REQUISITOS OCULTOS (pedido do Jorge):
-// as definições vivem só no servidor e a API nunca entrega nome,
-// descrição, ícone ou progresso de medalha bloqueada — só as
-// conquistadas e quantas secretas restam. Assim a interface não
-// entrega o caminho para forçar todas de uma vez. (No código open
-// source as regras existem; o ponto é a experiência não revelar.)
+// as definições vivem só no servidor e a API entrega das bloqueadas
+// apenas nome e ícone (cinza na tela, para identificar a medalha) —
+// nunca descrição/requisito, progresso ou data. Assim a interface
+// não entrega o caminho para forçar todas de uma vez. (No código
+// open source as regras existem; o ponto é a experiência não revelar.)
 //
 // Regra de saque, igual ao Controle: nada é "para sempre" — as
 // medalhas são recalculadas do estado real dos depósitos. Sacar um
@@ -548,18 +548,25 @@ const DEFINITIONS: Definition[] = [
 
 export const TOTAL_MEDALS = DEFINITIONS.length
 
+export interface LockedMedal {
+  name: string
+  icon: string
+}
+
 export interface MedalsEvaluation {
   earned: EarnedMedal[]
+  locked: LockedMedal[]
   secretCount: number
   total: number
   currentStreak: number
   bestStreak: number
 }
 
-/** Avalia as medalhas do estado real; bloqueadas não vazam daqui. */
+/** Avalia as medalhas do estado real; das bloqueadas saem só nome e ícone. */
 export function evaluateMedals(input: MedalInput, now = Date.now()): MedalsEvaluation {
   const state = buildState(input.challenges, input.deposits, now)
   const earned: EarnedMedal[] = []
+  const locked: LockedMedal[] = []
   for (const definition of DEFINITIONS) {
     const earnedAt = definition.earnedAt(state, input)
     if (earnedAt !== null) {
@@ -570,11 +577,14 @@ export function evaluateMedals(input: MedalInput, now = Date.now()): MedalsEvalu
         icon: definition.icon,
         earnedAt
       })
+    } else {
+      locked.push({ name: definition.name, icon: definition.icon })
     }
   }
   earned.sort((a, b) => a.earnedAt - b.earnedAt)
   return {
     earned,
+    locked,
     secretCount: DEFINITIONS.length - earned.length,
     total: DEFINITIONS.length,
     currentStreak: state.currentStreak,

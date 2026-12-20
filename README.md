@@ -40,9 +40,11 @@ logado, a raiz é a sua Visão geral. A apresentação também fica em
   próximo depósito.
 - **Seleção múltipla**: toque nas semanas/caixinhas para selecionar
   várias e depositar (ou sacar) de uma vez, com confirmação.
-- **Medalhas de economia** com requisitos ocultos: mais de 30 conquistas
-  calculadas dos depósitos reais, reveladas só quando você as conquista.
-  Sacar um depósito recalcula tudo.
+- **Medalhas de economia** com requisitos ocultos: 42 conquistas
+  calculadas dos depósitos reais; a bloqueada aparece em cinza e a
+  conquistada revela o feito e a data. Sacar recalcula tudo.
+- **Central de notificações**: sino com badge e histórico — medalha
+  desbloqueada, desafio concluído, depósito vencendo ou atrasado.
 - Editar e excluir desafios.
 - Conta com e-mail e senha, criada no primeiro acesso (setup). Não há
   cadastro aberto: a instância é sua.
@@ -69,6 +71,12 @@ npm test          # testes automatizados
 npm run typecheck # checagem de tipos (front e servidor)
 npm run build     # build da interface em dist/
 ```
+
+## Arquitetura e segurança
+
+Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md) e
+[docs/SEGURANCA.md](docs/SEGURANCA.md). Versões em
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Segurança
 

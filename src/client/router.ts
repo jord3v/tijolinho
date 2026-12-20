@@ -36,6 +36,12 @@ export const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
+      path: '/notificacoes',
+      name: 'notifications',
+      component: () => import('./views/NotificationsView.vue'),
+      meta: { requiresAuth: true }
+    },
+    {
       path: '/medalhas',
       name: 'medals',
       component: () => import('./views/MedalsView.vue'),

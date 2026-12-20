@@ -167,12 +167,12 @@ onMounted(async () => {
               </span>
               <span class="truncate">
                 Última: {{ overview.medals.recent[0].name }} ·
-                {{ overview.medals.secretCount }} secretas esperando
+                {{ overview.medals.secretCount }} ainda por conquistar
               </span>
             </template>
             <template v-else>
               <Lock :size="13" aria-hidden="true" />
-              Medalhas secretas esperam pelos seus depósitos.
+              Medalhas esperam pelos seus depósitos.
             </template>
           </span>
         </span>
