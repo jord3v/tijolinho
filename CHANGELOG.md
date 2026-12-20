@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+- Landing de divulgação publicada em Cloudflare Pages separado
+  (<https://guardei-b6p.pages.dev>, projeto `guardei` conectado a
+  este repositório): push em `landing/` na `main` republica a
+  página automaticamente. O sistema continua sem landing — quem
+  faz deploy recebe só o app.
 - Navegação igual à do Controle Financeiro Pessoal: topo com logo,
   nome do app, sino e menu do usuário; pílulas no computador e barra
   inferior fixa com ícone + rótulo no celular.

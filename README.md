@@ -24,11 +24,27 @@ dentro da instância.
 
 ## Página de divulgação (landing)
 
-A landing do projeto fica em [`landing/index.html`](landing/index.html),
-fora do sistema e do bundle do Worker: um arquivo estático
-autossuficiente, com o botão oficial **Deploy to Cloudflare**, para o
-dono do projeto publicar onde quiser (por exemplo, no GitHub Pages).
-Quem hospeda a própria instância não recebe nem serve essa página.
+A landing do projeto está publicada em
+<https://guardei-b6p.pages.dev>, num projeto **Cloudflare Pages**
+separado (projeto `guardei`), com o botão oficial **Deploy to
+Cloudflare** — é a página para mostrar o Guardei e mandar a pessoa
+para o deploy da própria instância.
+
+O fonte dela fica em [`landing/index.html`](landing/index.html), fora
+do sistema e do bundle do Worker: um arquivo estático
+autossuficiente. Quem hospeda a própria instância não recebe nem
+serve essa página.
+
+### Como atualizar a landing
+
+O projeto Pages está conectado a este repositório (branch `main`,
+pasta de saída `landing`, sem comando de build). Para atualizar a
+página, basta alterar `landing/index.html` e fazer push na `main`:
+a Cloudflare republica o Pages automaticamente quando algo em
+`landing/` muda. Pushes que não tocam em `landing/` não geram novo
+deploy da landing. Para republicar sem mudança de código, use
+Workers & Pages → `guardei` → Create deployment no painel da
+Cloudflare.
 
 > O Guardei não guarda o dinheiro de ninguém. Você guarda no seu banco, do
 > seu jeito, e usa o Guardei para planejar, marcar cada depósito e manter a

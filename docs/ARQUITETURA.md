@@ -55,7 +55,10 @@ landing/    página de divulgação estática (fora do sistema e do
   setup cria o primeiro e fecha na rota e na API.
 - **Só o sistema na instância**: raiz deslogada cai no login e não há
   landing dentro do app; a página de divulgação vive em
-  `landing/index.html`, publicada separadamente pelo dono do projeto.
+  `landing/index.html` e é publicada separadamente num projeto
+  Cloudflare Pages (`guardei`, https://guardei-b6p.pages.dev)
+  conectado a este repositório — push em `landing/` na `main`
+  republica a página, sem tocar em nenhuma instância do sistema.
 - **Navegação no padrão do Controle Financeiro Pessoal**: topo com
   logo, nome, sino e menu do usuário; navegação em pílulas no
   computador e barra inferior fixa com ícone + rótulo no celular.
