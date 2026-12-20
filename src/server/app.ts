@@ -591,13 +591,10 @@ export function createApp() {
       .update(challenges)
       .set({ hideCompleted: parsed.data.hideCompleted ? 1 : 0, updatedAt: Date.now() })
       .where(and(eq(challenges.id, challenge.id), eq(challenges.userId, c.get('user').id)))
-    const updated = await ownChallenge(database, c.get('user').id, challenge.id)
-    const deposits = await depositsOf(database, challenge.id)
-    const detail: ChallengeDetail = {
-      ...summarize(updated ?? challenge, deposits),
-      deposits: deposits.map(depositFromRow)
-    }
-    return c.json({ challenge: detail })
+    // Resposta enxuta: devolver o desafio inteiro (200 depósitos)
+    // a cada toque no filtro era parte do delay no celular. O
+    // cliente já aplicou a preferência na tela de forma otimista.
+    return c.json({ hideCompleted: parsed.data.hideCompleted })
   })
 
   app.delete('/api/challenges/:id', requireUser, async (c) => {

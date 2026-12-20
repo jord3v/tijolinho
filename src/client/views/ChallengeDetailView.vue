@@ -31,7 +31,7 @@ const store = useAppStore()
 const challenge = ref<ChallengeDetail | null>(null)
 const loading = ref(true)
 const depositTargets = ref<ChallengeDeposit[] | null>(null)
-const undoPending = ref(false)
+const undoTarget = ref<ChallengeDeposit | null>(null)
 const editing = ref(route.name === 'challenge-edit')
 const justDoneIds = ref<string[]>([])
 let justDoneTimer: ReturnType<typeof setTimeout> | undefined
@@ -40,6 +40,10 @@ const today = todayIso()
 // --- Seleção direta: a seleção existe enquanto houver item marcado ---
 const selectedIds = ref<string[]>([])
 const hasSelection = computed(() => selectedIds.value.length > 0)
+// Set para consulta O(1) por item: includes() em cada uma das 200
+// caixinhas a cada toque era parte do delay percebido no celular.
+const selectedSet = computed(() => new Set(selectedIds.value))
+const justDoneSet = computed(() => new Set(justDoneIds.value))
 
 const pendingDeposits = computed(
   () => challenge.value?.deposits.filter((d) => d.completedAt === null) ?? []
@@ -49,7 +53,7 @@ const pendingDeposits = computed(
 // tela e as pendentes são todas as visíveis; nas 52 semanas, todas.
 const visiblePending = computed(() => pendingDeposits.value)
 const selectedDeposits = computed(() =>
-  (challenge.value?.deposits ?? []).filter((d) => selectedIds.value.includes(d.id))
+  (challenge.value?.deposits ?? []).filter((d) => selectedSet.value.has(d.id))
 )
 const selectedTotalCents = computed(() =>
   selectedDeposits.value.reduce((sum, d) => sum + d.amountCents, 0)
@@ -57,7 +61,7 @@ const selectedTotalCents = computed(() =>
 const allVisibleSelected = computed(
   () =>
     visiblePending.value.length > 0 &&
-    visiblePending.value.every((d) => selectedIds.value.includes(d.id))
+    visiblePending.value.every((d) => selectedSet.value.has(d.id))
 )
 
 function toggleSelect(deposit: ChallengeDeposit) {
@@ -113,22 +117,50 @@ const challengeMeta = computed(() => {
     .join(', ')} · nível ${DIFFICULTY_LABELS[c.difficulty ?? 'medio']}`
 })
 
-async function onToggleHide(hide: boolean) {
-  if (!challenge.value) return
-  try {
-    const data = await api<{ challenge: ChallengeDetail }>(
-      `/api/challenges/${challenge.value.id}/preferences`,
-      { method: 'PATCH', body: JSON.stringify({ hideCompleted: hide }) }
-    )
-    challenge.value = data.challenge
-  } catch (error) {
-    store.toast(error instanceof Error ? error.message : 'Não foi possível salvar.', true)
+// Aplica o desafio vindo do servidor reaproveitando os objetos de
+// depósito já na tela (identidade estável): só os itens que mudaram
+// re-renderizam, em vez da grade inteira com as 200 notas.
+function applyServerChallenge(updated: ChallengeDetail) {
+  const current = challenge.value
+  if (!current || current.id !== updated.id) {
+    challenge.value = updated
+    return
   }
+  const byId = new Map(current.deposits.map((d) => [d.id, d]))
+  const deposits = updated.deposits.map((fresh) => {
+    const existing = byId.get(fresh.id)
+    if (!existing) return fresh
+    Object.assign(existing, fresh)
+    return existing
+  })
+  Object.assign(current, updated, { deposits })
+}
+
+let hideSeq = 0
+function onToggleHide(hide: boolean) {
+  if (!challenge.value) return
+  // Otimista: o filtro aplica na tela na hora (só CSS) e a
+  // persistência vai em segundo plano, sem refetch do desafio
+  // inteiro — esperar a rede era o delay que o Jorge sentiu.
+  const seq = ++hideSeq
+  const previous = challenge.value.hideCompleted
+  challenge.value.hideCompleted = hide
+  api(`/api/challenges/${challenge.value.id}/preferences`, {
+    method: 'PATCH',
+    body: JSON.stringify({ hideCompleted: hide })
+  }).catch((error) => {
+    if (seq !== hideSeq || !challenge.value) return
+    challenge.value.hideCompleted = previous
+    store.toast(
+      error instanceof Error ? error.message : 'Não foi possível salvar a preferência.',
+      true
+    )
+  })
 }
 
 function onDepositDone(updated: ChallengeDetail) {
   const targets = depositTargets.value ?? []
-  challenge.value = updated
+  applyServerChallenge(updated)
   depositTargets.value = null
   clearSelection()
   // Sem cartão de celebração: o toast de baixo (DepositModal) é a única
@@ -142,20 +174,35 @@ function onDepositDone(updated: ChallengeDetail) {
   }
 }
 
-async function onUndo(deposit: ChallengeDeposit) {
-  if (!challenge.value || undoPending.value) return
-  undoPending.value = true
+// Desmarcar (desfazer depósito feito) pede confirmação primeiro:
+// o Jorge clicava e desfazia direto, sem nenhuma confirmação.
+function onUndoRequest(deposit: ChallengeDeposit) {
+  undoTarget.value = deposit
+}
+
+async function confirmUndo() {
+  const deposit = undoTarget.value
+  if (!challenge.value || !deposit) return
+  undoTarget.value = null
+  // Otimista: volta a pendente na hora, progresso/total atualizam;
+  // a API confirma em seguida, sem refetch do desafio inteiro.
+  const previousCompletedAt = deposit.completedAt
+  deposit.completedAt = null
+  challenge.value.completedCount -= 1
+  challenge.value.savedCents -= deposit.amountCents
   try {
-    const data = await api<{ challenge: ChallengeDetail }>(
-      `/api/challenges/${challenge.value.id}/deposits/${deposit.id}`,
-      { method: 'PATCH', body: JSON.stringify({ completed: false }) }
-    )
-    challenge.value = data.challenge
+    await api(`/api/challenges/${challenge.value.id}/deposits/${deposit.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ completed: false })
+    })
     store.toast('Depósito desfeito.')
   } catch (error) {
+    deposit.completedAt = previousCompletedAt
+    if (challenge.value) {
+      challenge.value.completedCount += 1
+      challenge.value.savedCents += deposit.amountCents
+    }
     store.toast(error instanceof Error ? error.message : 'Não foi possível desfazer.', true)
-  } finally {
-    undoPending.value = false
   }
 }
 
@@ -167,7 +214,7 @@ function closeEdit() {
 }
 
 function onEditDone(updated: ChallengeDetail) {
-  challenge.value = updated
+  applyServerChallenge(updated)
   clearSelection()
   closeEdit()
 }
@@ -262,10 +309,9 @@ async function onDeleted() {
       <BoxesDetail
         v-if="challenge.type === 'boxes'"
         :challenge="challenge"
-        :undo-pending="undoPending"
-        :just-done-ids="justDoneIds"
-        :selected-ids="selectedIds"
-        @undo="onUndo"
+        :just-done-ids="justDoneSet"
+        :selected-ids="selectedSet"
+        @undo="onUndoRequest"
         @toggle-hide="onToggleHide"
         @toggle-select="toggleSelect"
       />
@@ -297,10 +343,10 @@ async function onDeleted() {
               v-if="deposit.completedAt === null"
               type="button"
               class="week-card min-h-11 rounded-lg border p-2 text-left"
-              :aria-pressed="selectedIds.includes(deposit.id)"
-              :aria-label="`${selectedIds.includes(deposit.id) ? 'Desmarcar' : 'Selecionar'} semana ${deposit.position} de ${formatCents(deposit.amountCents)}`"
+              :aria-pressed="selectedSet.has(deposit.id)"
+              :aria-label="`${selectedSet.has(deposit.id) ? 'Desmarcar' : 'Selecionar'} semana ${deposit.position} de ${formatCents(deposit.amountCents)}`"
               :style="
-                selectedIds.includes(deposit.id)
+                selectedSet.has(deposit.id)
                   ? {
                       borderColor: 'var(--accent)',
                       borderWidth: '2px',
@@ -317,7 +363,7 @@ async function onDeleted() {
                 <span
                   class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2"
                   :style="
-                    selectedIds.includes(deposit.id)
+                    selectedSet.has(deposit.id)
                       ? { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#fff' }
                       : { borderColor: 'var(--dim)', color: 'transparent' }
                   "
@@ -340,7 +386,7 @@ async function onDeleted() {
             <div
               v-else
               class="week-card rounded-lg border border-[var(--border)] p-2"
-              :class="{ 'just-done': justDoneIds.includes(deposit.id) }"
+              :class="{ 'just-done': justDoneSet.has(deposit.id) }"
               :style="
                 deposit.completedAt !== null ? { background: 'var(--income-soft)' } : undefined
               "
@@ -364,9 +410,8 @@ async function onDeleted() {
               <span class="mt-1.5 block">
                 <button
                   type="button"
-                  class="min-h-11 w-full text-center text-[11px] font-medium text-[var(--expense)] disabled:opacity-50"
-                  :disabled="undoPending"
-                  @click="onUndo(deposit)"
+                  class="min-h-11 w-full text-center text-[11px] font-medium text-[var(--expense)]"
+                  @click="onUndoRequest(deposit)"
                 >
                   Desfazer
                 </button>
@@ -400,6 +445,25 @@ async function onDeleted() {
           Depositar
         </button>
       </div>
+
+      <Modal v-if="undoTarget" title="Desfazer depósito?" @close="undoTarget = null">
+        <p class="text-sm text-[var(--text)]">
+          {{
+            challenge.type === 'weeks52'
+              ? `A Semana ${undoTarget.position}`
+              : `A Caixinha ${undoTarget.position}`
+          }}
+          · {{ formatCents(undoTarget.amountCents) }} voltará a ficar pendente.
+        </p>
+        <div class="mt-5 flex justify-end gap-2">
+          <button type="button" class="btn-ghost-outline" @click="undoTarget = null">
+            Cancelar
+          </button>
+          <button type="button" class="btn-danger-outline" @click="confirmUndo">
+            Desfazer depósito
+          </button>
+        </div>
+      </Modal>
 
       <DepositModal
         v-if="depositTargets && depositTargets.length > 0"

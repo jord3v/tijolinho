@@ -443,7 +443,10 @@ describe('desafio de caixinhas', () => {
       body: { hideCompleted: true }
     })
     expect(pref.status).toBe(200)
-    expect(pref.body.challenge.hideCompleted).toBe(true)
+    expect(pref.body.hideCompleted).toBe(true)
+    // Resposta enxuta: sem o desafio inteiro de volta a cada toque
+    // no filtro (era parte do delay no celular).
+    expect(pref.body.challenge).toBeUndefined()
 
     const detail = await request(`/api/challenges/${boxesId}`, { cookie })
     expect(detail.body.challenge.hideCompleted).toBe(true)

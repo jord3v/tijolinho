@@ -331,5 +331,9 @@ body { background: var(--bg); color: var(--text); }
 .box-note { transition: opacity .45s ease; }
 .just-done .box-note { animation: just-done .6s ease both; }
 
+/* filtro "Ocultar as já depositadas": só CSS, sem montar/desmontar
+   as caixinhas — resposta imediata ao toque, mesmo com 500 notas */
+.hide-completed .box-done { display: none; }
+
 /* com a barra de seleção na tela, o toast sobe para não cobrir os botões */
 body:has(.selection-bar) .toast-wrap { bottom: 6.75rem; }
