@@ -127,14 +127,21 @@ async function submit() {
           method: 'PUT',
           body: JSON.stringify(payload)
         })
-      : await api<{ challenge: ChallengeDetail }>('/api/challenges', {
+      : await api<{ challenge: ChallengeDetail; unlockedMedals?: { name: string }[] }>('/api/challenges', {
           method: 'POST',
           body: JSON.stringify(payload)
         })
+    const unlocked =
+      'unlockedMedals' in data ? ((data as { unlockedMedals?: { name: string }[] }).unlockedMedals ?? []) : []
+    const baseMessage = editing.value
+      ? `Desafio atualizado: ${name.value.trim()}.`
+      : `Desafio criado: ${name.value.trim()}.`
     store.toast(
-      editing.value
-        ? `Desafio atualizado: ${name.value.trim()}.`
-        : `Desafio criado: ${name.value.trim()}.`
+      unlocked.length === 0
+        ? baseMessage
+        : unlocked.length === 1
+          ? `Medalha desbloqueada: ${unlocked[0].name}. ${baseMessage}`
+          : `${unlocked.length} medalhas desbloqueadas: ${unlocked.map((m) => m.name).join(', ')}. ${baseMessage}`
     )
     emit('done', data.challenge)
   } catch (error) {

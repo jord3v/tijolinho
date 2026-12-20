@@ -5,13 +5,14 @@
 // calculado dos dados reais do usuário via /api/overview.
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { CalendarClock, ChevronRight, PiggyBank } from 'lucide-vue-next'
+import { CalendarClock, ChevronRight, Flame, Lock, Medal, PiggyBank } from 'lucide-vue-next'
 import { api } from '../api'
 import { useAppStore } from '../stores/app'
 import { formatCents, formatDateBr, todayIso } from '../utils'
 import type { ChallengeSummary, Overview } from '../../shared/types'
 import { DIFFICULTY_LABELS } from '../../shared/challenge'
 import ProgressBar from '../components/ProgressBar.vue'
+import MedalIcon from '../components/MedalIcon.vue'
 
 const store = useAppStore()
 const overview = ref<Overview | null>(null)
@@ -132,6 +133,58 @@ onMounted(async () => {
           </div>
         </div>
       </section>
+
+
+      <RouterLink
+        to="/medalhas"
+        class="flex items-center gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 transition-colors hover:bg-[var(--bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+      >
+        <span
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+          style="background: var(--warn-soft); color: var(--warn)"
+          aria-hidden="true"
+        >
+          <Medal :size="20" />
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-sm font-semibold text-[var(--text)]">
+            {{ overview.medals.earnedCount }} de {{ overview.medals.total }} medalhas
+            <template v-if="overview.medals.currentStreak > 0">
+              · sequência de {{ overview.medals.currentStreak }}
+              {{ overview.medals.currentStreak === 1 ? 'semana' : 'semanas' }}
+            </template>
+          </span>
+          <span class="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--dim)]">
+            <template v-if="overview.medals.recent.length > 0">
+              <span
+                v-for="medal in overview.medals.recent"
+                :key="medal.id"
+                class="flex h-6 w-6 items-center justify-center rounded-full"
+                style="background: var(--warn-soft); color: var(--warn)"
+                :title="medal.name"
+              >
+                <MedalIcon :name="medal.icon" :size="13" />
+              </span>
+              <span class="truncate">
+                Última: {{ overview.medals.recent[0].name }} ·
+                {{ overview.medals.secretCount }} secretas esperando
+              </span>
+            </template>
+            <template v-else>
+              <Lock :size="13" aria-hidden="true" />
+              Medalhas secretas esperam pelos seus depósitos.
+            </template>
+          </span>
+        </span>
+        <Flame
+          v-if="overview.medals.currentStreak > 0"
+          :size="18"
+          class="shrink-0"
+          style="color: var(--expense)"
+          aria-hidden="true"
+        />
+        <ChevronRight :size="18" class="shrink-0 text-[var(--dim)]" aria-hidden="true" />
+      </RouterLink>
 
       <RouterLink
         v-if="next"

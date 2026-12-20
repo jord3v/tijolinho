@@ -852,6 +852,124 @@ describe('desmarcar em lote (seleção múltipla nas depositadas)', () => {
   })
 })
 
+
+describe('medalhas de economia (requisitos ocultos)', () => {
+  let medalCookie = ''
+  let medalChallengeId = ''
+  let medalDepositIds: string[] = []
+
+  it('exige login e não vaza nome/requisito das bloqueadas', async () => {
+    const unauthenticated = await request('/api/medals')
+    expect(unauthenticated.status).toBe(401)
+
+    // Usuário novo direto no banco (sem cadastro aberto), para isolar.
+    const userId = crypto.randomUUID()
+    const now = Date.now()
+    await testEnv.DB.prepare(
+      `INSERT INTO users (id, name, email, password_hash, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?5)`
+    )
+      .bind(userId, 'Pessoa Medalhas', 'medalhas@example.com', await hashPassword('medalhas-senha-1'), now)
+      .run()
+    const token = randomToken()
+    await testEnv.DB.prepare(
+      `INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (?1, ?2, ?3, ?4)`
+    )
+      .bind(await sha256Hex(token), userId, now + 3_600_000, now)
+      .run()
+    medalCookie = `guardei_session=${token}`
+
+    const gallery = await request('/api/medals', { cookie: medalCookie })
+    expect(gallery.status).toBe(200)
+    expect(gallery.body.medals.total).toBeGreaterThanOrEqual(30)
+    expect(gallery.body.medals.earned).toHaveLength(0)
+    expect(gallery.body.medals.secretCount).toBe(gallery.body.medals.total)
+    // Nada das bloqueadas atravessa a API: nem nome, nem descrição.
+    const payload = JSON.stringify(gallery.body)
+    for (const hidden of ['Cofre-forte', 'Imparável', 'Mestre das caixinhas', 'Primeiro depósito']) {
+      expect(payload).not.toContain(hidden)
+    }
+  })
+
+  it('desbloqueia no depósito e revela só as conquistadas', async () => {
+    const created = await request('/api/challenges', {
+      method: 'POST',
+      cookie: medalCookie,
+      body: {
+        type: 'boxes',
+        name: 'Medalhas',
+        depositCount: 10,
+        notesCents: [20000],
+        difficulty: 'dificil'
+      }
+    })
+    expect(created.status).toBe(201)
+    expect(created.body.unlockedMedals.map((m: any) => m.name)).toContain('Primeiro passo')
+    medalChallengeId = created.body.challenge.id
+    medalDepositIds = created.body.challenge.deposits.map((d: any) => d.id)
+
+    const deposited = await request(`/api/challenges/${medalChallengeId}/deposits/batch`, {
+      method: 'POST',
+      cookie: medalCookie,
+      body: { depositIds: [medalDepositIds[0]], completedDate: '2026-12-07' }
+    })
+    expect(deposited.status).toBe(200)
+    const unlocked = deposited.body.unlockedMedals.map((m: any) => m.name)
+    expect(unlocked).toContain('Primeiro depósito')
+    expect(unlocked).toContain('Cofrinho cheio')
+
+    const gallery = await request('/api/medals', { cookie: medalCookie })
+    const names = gallery.body.medals.earned.map((m: any) => m.name)
+    expect(names).toContain('Primeiro depósito')
+    expect(gallery.body.medals.earnedCount).toBe(names.length)
+    expect(gallery.body.medals.secretCount).toBe(
+      gallery.body.medals.total - gallery.body.medals.earnedCount
+    )
+    expect(JSON.stringify(gallery.body)).not.toContain('Cofre-forte')
+
+    const overview = await request('/api/overview', { cookie: medalCookie })
+    expect(overview.body.overview.medals.earnedCount).toBe(names.length)
+    expect(overview.body.overview.medals.recent.length).toBeGreaterThan(0)
+  })
+
+  it('conta sequência de semanas e feitos em massa', async () => {
+    // Segunda semana seguida: sequência de 2.
+    const second = await request(`/api/challenges/${medalChallengeId}/deposits/batch`, {
+      method: 'POST',
+      cookie: medalCookie,
+      body: { depositIds: [medalDepositIds[1]], completedDate: '2026-12-14' }
+    })
+    expect(second.body.unlockedMedals.map((m: any) => m.name)).toContain('Aquecendo')
+
+    // Mais três no mesmo dia: 5 depósitos e R$ 1.000 guardados.
+    const rest = await request(`/api/challenges/${medalChallengeId}/deposits/batch`, {
+      method: 'POST',
+      cookie: medalCookie,
+      body: { depositIds: medalDepositIds.slice(2, 5), completedDate: '2026-12-14' }
+    })
+    const unlocked = rest.body.unlockedMedals.map((m: any) => m.name)
+    expect(unlocked).toContain('Pegando o ritmo')
+    expect(unlocked).toContain('Mil guardados')
+    expect(unlocked).toContain('Metade do caminho')
+  })
+
+  it('sacar recalcula: medalha volta a secreta', async () => {
+    const undone = await request(`/api/challenges/${medalChallengeId}/deposits/undo-batch`, {
+      method: 'POST',
+      cookie: medalCookie,
+      body: { depositIds: medalDepositIds.slice(0, 5) }
+    })
+    expect(undone.status).toBe(200)
+
+    const gallery = await request('/api/medals', { cookie: medalCookie })
+    const names = gallery.body.medals.earned.map((m: any) => m.name)
+    expect(names).not.toContain('Primeiro depósito')
+    expect(names).not.toContain('Mil guardados')
+    expect(names).toContain('Primeiro passo')
+    expect(JSON.stringify(gallery.body)).not.toContain('Mil guardados')
+  })
+})
+
 describe('limite de tentativas de login', () => {
   it('bloqueia temporariamente após falhas repetidas', async () => {
     await request('/api/auth/logout', { method: 'POST', body: {}, cookie })

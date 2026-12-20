@@ -1,0 +1,131 @@
+<script setup lang="ts">
+// Galeria de medalhas com requisitos ocultos: conquistadas aparecem
+// com nome, feito e data; as demais são só silhueta com cadeado e
+// "Medalha secreta" — sem nome, sem requisito, sem progresso. A API
+// nem entrega os dados das bloqueadas.
+import { onMounted, ref } from 'vue'
+import { Flame, Lock, Medal } from 'lucide-vue-next'
+import { api } from '../api'
+import { useAppStore } from '../stores/app'
+import type { MedalsGallery } from '../../shared/types'
+import MedalIcon from '../components/MedalIcon.vue'
+
+const store = useAppStore()
+const gallery = ref<MedalsGallery | null>(null)
+const loading = ref(true)
+
+function earnedDate(timestamp: number): string {
+  const date = new Date(timestamp)
+  const day = String(date.getDate()).padStart(2, '0')
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  return `${day}/${month}/${date.getFullYear()}`
+}
+
+onMounted(async () => {
+  try {
+    const data = await api<{ medals: MedalsGallery }>('/api/medals')
+    gallery.value = data.medals
+  } catch (error) {
+    store.toast(error instanceof Error ? error.message : 'Não foi possível carregar.', true)
+  } finally {
+    loading.value = false
+  }
+})
+</script>
+
+<template>
+  <main class="page">
+    <div class="min-w-0">
+      <h1 class="font-display text-xl font-bold break-words text-[var(--text)]">Medalhas</h1>
+      <p class="mt-0.5 text-sm text-[var(--dim)]">
+        Conquistas dos seus depósitos de verdade. As que faltam são secretas: continue guardando e
+        elas se revelam.
+      </p>
+    </div>
+
+    <section v-if="loading" aria-hidden="true" class="mt-4 space-y-4">
+      <div class="skeleton" style="height: 6rem" />
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div v-for="n in 8" :key="n" class="skeleton" style="height: 9rem" />
+      </div>
+    </section>
+
+    <template v-else-if="gallery">
+      <section
+        class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
+      >
+        <div class="flex items-center gap-3">
+          <span
+            class="flex h-11 w-11 items-center justify-center rounded-full"
+            style="background: var(--warn-soft); color: var(--warn)"
+            aria-hidden="true"
+          >
+            <Medal :size="22" />
+          </span>
+          <div>
+            <p class="font-display tnum text-lg leading-tight font-bold text-[var(--text)]">
+              {{ gallery.earnedCount }} de {{ gallery.total }}
+            </p>
+            <p class="text-xs text-[var(--dim)]">medalhas conquistadas</p>
+          </div>
+        </div>
+        <div v-if="gallery.currentStreak > 0" class="flex items-center gap-3">
+          <span
+            class="flex h-11 w-11 items-center justify-center rounded-full"
+            style="background: var(--expense-soft); color: var(--expense)"
+            aria-hidden="true"
+          >
+            <Flame :size="22" />
+          </span>
+          <div>
+            <p class="font-display tnum text-lg leading-tight font-bold text-[var(--text)]">
+              {{ gallery.currentStreak }}
+              {{ gallery.currentStreak === 1 ? 'semana' : 'semanas' }}
+            </p>
+            <p class="text-xs text-[var(--dim)]">de sequência guardando</p>
+          </div>
+        </div>
+        <p class="ml-auto max-w-56 text-xs text-[var(--dim)]">
+          Sacar um depósito recalcula as medalhas: o que foi desfeito volta a ser segredo.
+        </p>
+      </section>
+
+      <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <li
+          v-for="(medal, index) in gallery.earned"
+          :key="medal.id"
+          class="rise rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
+          :style="{ animationDelay: `${Math.min(index, 8) * 50}ms` }"
+        >
+          <span
+            class="flex h-11 w-11 items-center justify-center rounded-full"
+            style="background: var(--warn-soft); color: var(--warn)"
+            aria-hidden="true"
+          >
+            <MedalIcon :name="medal.icon" :size="22" />
+          </span>
+          <p class="mt-3 text-sm font-semibold text-[var(--text)]">{{ medal.name }}</p>
+          <p class="mt-0.5 text-xs text-[var(--dim)]">{{ medal.description }}</p>
+          <p class="mt-2 text-xs font-medium" style="color: var(--warn)">
+            Conquistada em {{ earnedDate(medal.earnedAt) }}
+          </p>
+        </li>
+        <li
+          v-for="n in gallery.secretCount"
+          :key="`secret-${n}`"
+          class="rounded-[var(--radius)] border border-dashed border-[var(--border)] bg-[var(--surface)] p-4"
+          aria-label="Medalha secreta ainda não conquistada"
+        >
+          <span
+            class="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--surface-2)] text-[var(--dim)]"
+            aria-hidden="true"
+          >
+            <Lock :size="20" />
+          </span>
+          <p class="mt-3 text-sm font-semibold text-[var(--dim)]">Medalha secreta</p>
+          <p class="mt-0.5 text-xs text-[var(--dim)]">Continue guardando para revelar.</p>
+        </li>
+      </ul>
+    </template>
+  </main>
+</template>

@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 export const users = sqliteTable(
   'users',
@@ -85,5 +85,22 @@ export const challengeDeposits = sqliteTable(
   (table) => [
     index('challenge_deposits_challenge_idx').on(table.challengeId),
     uniqueIndex('challenge_deposits_challenge_week_idx').on(table.challengeId, table.weekNumber)
+  ]
+)
+
+// Medalhas conquistadas (recalculadas do estado real dos depósitos;
+// sacar pode remover a linha e a medalha volta a secreta).
+export const userMedals = sqliteTable(
+  'user_medals',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    medalId: text('medal_id').notNull(),
+    earnedAt: integer('earned_at').notNull()
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.medalId] }),
+    index('user_medals_user_idx').on(table.userId)
   ]
 )

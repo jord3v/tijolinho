@@ -3,7 +3,8 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { hashPassword, randomToken, sha256Hex, verifyPassword } from './auth'
-import { challengeDeposits, challenges, loginAttempts, sessions, users } from './schema'
+import { challengeDeposits, challenges, loginAttempts, sessions, userMedals, users } from './schema'
+import { evaluateMedals, type EarnedMedal, type MedalsEvaluation } from './medals'
 import {
   challengePreferencesSchema,
   challengeSchema,
@@ -19,6 +20,8 @@ import type {
   ChallengeDeposit,
   ChallengeDetail,
   ChallengeSummary,
+  MedalsGallery,
+  MedalsSummary,
   Overview,
   OverviewNextDeposit,
   OverviewRecentDeposit,
@@ -205,6 +208,90 @@ export function createApp() {
     return statements
   }
 
+
+  // Medalhas: recalculadas do estado real (sacar pode fazer voltar a
+  // secreta, como no Controle) e persistidas para detectar desbloqueio
+  // novo. A avaliação fica no servidor; bloqueadas não vazam na API.
+  async function syncMedals(
+    database: Db,
+    userId: string
+  ): Promise<{ evaluation: MedalsEvaluation; newly: EarnedMedal[] }> {
+    const challengeRows = await database
+      .select()
+      .from(challenges)
+      .where(eq(challenges.userId, userId))
+    const depositRows = await database
+      .select({ deposit: challengeDeposits })
+      .from(challengeDeposits)
+      .innerJoin(challenges, eq(challengeDeposits.challengeId, challenges.id))
+      .where(eq(challenges.userId, userId))
+    const totals = new Map<string, number>()
+    for (const { deposit } of depositRows) {
+      totals.set(deposit.challengeId, (totals.get(deposit.challengeId) ?? 0) + deposit.amountCents)
+    }
+    const evaluation = evaluateMedals({
+      challenges: challengeRows.map((challenge) => ({
+        id: challenge.id,
+        type: challenge.type,
+        createdAt: challenge.createdAt,
+        totalCents: totals.get(challenge.id) ?? 0
+      })),
+      deposits: depositRows.map(({ deposit }) => ({
+        challengeId: deposit.challengeId,
+        amountCents: deposit.amountCents,
+        dueDate: deposit.dueDate,
+        completedAt: deposit.completedAt
+      }))
+    })
+    const stored = await database
+      .select()
+      .from(userMedals)
+      .where(eq(userMedals.userId, userId))
+    const storedById = new Map(stored.map((row) => [row.medalId, row]))
+    const earnedIds = new Set(evaluation.earned.map((medal) => medal.id))
+    const newly = evaluation.earned.filter((medal) => !storedById.has(medal.id))
+    const statements = []
+    for (const medal of evaluation.earned) {
+      const existing = storedById.get(medal.id)
+      if (!existing) {
+        statements.push(
+          database.insert(userMedals).values({ userId, medalId: medal.id, earnedAt: medal.earnedAt })
+        )
+      } else if (existing.earnedAt !== medal.earnedAt) {
+        statements.push(
+          database
+            .update(userMedals)
+            .set({ earnedAt: medal.earnedAt })
+            .where(and(eq(userMedals.userId, userId), eq(userMedals.medalId, medal.id)))
+        )
+      }
+    }
+    for (const row of stored) {
+      if (!earnedIds.has(row.medalId)) {
+        statements.push(
+          database
+            .delete(userMedals)
+            .where(and(eq(userMedals.userId, userId), eq(userMedals.medalId, row.medalId)))
+        )
+      }
+    }
+    if (statements.length > 0) {
+      await database.batch(statements as [(typeof statements)[number], ...typeof statements])
+    }
+    return { evaluation, newly }
+  }
+
+  function medalsSummary(evaluation: MedalsEvaluation): MedalsSummary {
+    return {
+      earnedCount: evaluation.earned.length,
+      total: evaluation.total,
+      secretCount: evaluation.secretCount,
+      currentStreak: evaluation.currentStreak,
+      bestStreak: evaluation.bestStreak,
+      recent: [...evaluation.earned].sort((a, b) => b.earnedAt - a.earnedAt).slice(0, 3)
+    }
+  }
+
   app.get('/api/health', (c) => c.json({ ok: true }))
 
   app.get('/api/bootstrap', async (c) => {
@@ -383,6 +470,7 @@ export function createApp() {
     const dated = nextCandidates
       .filter((item) => item.deposit.dueDate !== null)
       .sort((a, b) => (a.deposit.dueDate ?? '').localeCompare(b.deposit.dueDate ?? ''))
+    const { evaluation } = await syncMedals(database, c.get('user').id)
     const overview: Overview = {
       totalSavedCents,
       totalGoalCents,
@@ -391,9 +479,22 @@ export function createApp() {
         totalGoalCents === 0 ? 0 : Math.round((totalSavedCents / totalGoalCents) * 1000) / 10,
       challenges: summaries,
       nextDeposit: dated[0] ?? nextCandidates[0] ?? null,
-      recentDeposits: recent.sort((a, b) => b.completedAt - a.completedAt).slice(0, 5)
+      recentDeposits: recent.sort((a, b) => b.completedAt - a.completedAt).slice(0, 5),
+      medals: medalsSummary(evaluation)
     }
     return c.json({ overview })
+  })
+
+  // Galeria de medalhas: só as conquistadas atravessam a API.
+  // Bloqueadas viram apenas a contagem de secretas — sem nome, sem
+  // requisito, sem progresso (requisitos ocultos, pedido do Jorge).
+  app.get('/api/medals', requireUser, async (c) => {
+    const { evaluation } = await syncMedals(db(c.env), c.get('user').id)
+    const gallery: MedalsGallery = {
+      ...medalsSummary(evaluation),
+      earned: evaluation.earned
+    }
+    return c.json({ medals: gallery })
   })
 
   app.post('/api/challenges', requireUser, async (c) => {
@@ -459,15 +560,17 @@ export function createApp() {
       completedAt: null,
       createdAt: now
     }))
+    await syncMedals(database, c.get('user').id)
     await database.batch([
       database.insert(challenges).values(challenge),
       ...depositInserts(database, depositRows)
     ])
+    const { newly: unlockedMedals } = await syncMedals(database, c.get('user').id)
     const detail: ChallengeDetail = {
       ...summarize(challenge, depositRows),
       deposits: depositRows.map(depositFromRow)
     }
-    return c.json({ challenge: detail }, 201)
+    return c.json({ challenge: detail, unlockedMedals: unlockedMedals.map((m) => ({ name: m.name })) }, 201)
   })
 
   app.get('/api/challenges/:id', requireUser, async (c) => {
@@ -570,6 +673,7 @@ export function createApp() {
     } else {
       await update
     }
+    await syncMedals(database, c.get('user').id)
     const updated = await ownChallenge(database, c.get('user').id, challenge.id)
     const deposits = await depositsOf(database, challenge.id)
     const detail: ChallengeDetail = {
@@ -608,6 +712,7 @@ export function createApp() {
         .delete(challenges)
         .where(and(eq(challenges.id, challenge.id), eq(challenges.userId, c.get('user').id)))
     ])
+    await syncMedals(database, c.get('user').id)
     return c.json({ ok: true })
   })
 
@@ -640,6 +745,9 @@ export function createApp() {
     const completedAt = parsed.data.completedDate
       ? Date.parse(`${parsed.data.completedDate}T12:00:00Z`)
       : Date.now()
+    // Baseline das medalhas antes de depositar: conquistas antigas
+    // (ex.: primeira abertura após a atualização) não viram toast.
+    await syncMedals(database, c.get('user').id)
     // Updates condicionais (só pendentes) em lotes de IDs dentro do
     // mesmo batch do D1, que é transacional: ou aplica tudo, ou nada.
     const statements = []
@@ -658,6 +766,7 @@ export function createApp() {
       )
     }
     await database.batch(statements as [(typeof statements)[number], ...typeof statements])
+    const { newly: unlockedMedals } = await syncMedals(database, c.get('user').id)
     const deposits = await depositsOf(database, challenge.id)
     const detail: ChallengeDetail = {
       ...summarize(challenge, deposits),
@@ -668,7 +777,8 @@ export function createApp() {
       deposited: {
         count: selected.length,
         totalCents: selected.reduce((sum, deposit) => sum + (deposit?.amountCents ?? 0), 0)
-      }
+      },
+      unlockedMedals: unlockedMedals.map((medal) => ({ name: medal.name }))
     })
   })
 
@@ -718,6 +828,7 @@ export function createApp() {
       )
     }
     await database.batch(statements as [(typeof statements)[number], ...typeof statements])
+    await syncMedals(database, c.get('user').id)
     return c.json({
       undone: {
         count: selected.length,
@@ -750,16 +861,23 @@ export function createApp() {
       : parsed.data.completedDate
         ? Date.parse(`${parsed.data.completedDate}T12:00:00Z`)
         : Date.now()
+    if (parsed.data.completed) await syncMedals(database, c.get('user').id)
     await database
       .update(challengeDeposits)
       .set({ completedAt })
       .where(eq(challengeDeposits.id, rows[0].id))
+    const { newly: unlockedMedals } = await syncMedals(database, c.get('user').id)
     const deposits = await depositsOf(database, challenge.id)
     const detail: ChallengeDetail = {
       ...summarize(challenge, deposits),
       deposits: deposits.map(depositFromRow)
     }
-    return c.json({ challenge: detail })
+    return c.json({
+      challenge: detail,
+      unlockedMedals: parsed.data.completed
+        ? unlockedMedals.map((medal) => ({ name: medal.name }))
+        : []
+    })
   })
 
   app.notFound((c) => c.json({ error: 'Rota não encontrada.' }, 404))

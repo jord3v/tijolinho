@@ -4,6 +4,24 @@ Desafios para guardar dinheiro, um depósito de cada vez — na sua própria
 instância. O Guardei é **self-hosted**: cada pessoa hospeda a sua cópia na
 própria conta da Cloudflare e os dados ficam só com ela.
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/jord3v/guardei)
+
+## Hospede a sua instância
+
+1. Clique no botão **Deploy to Cloudflare** acima. Se ainda não tiver,
+   crie as contas gratuitas do GitHub e da Cloudflare no caminho.
+2. A Cloudflare copia este repositório para a sua conta, provisiona o
+   Worker e o banco D1 e aplica as migrations (pelo script `deploy` do
+   `package.json`, usando o binding `DB`). Não há segredos obrigatórios
+   para configurar.
+3. Abra a URL da sua instância e faça o setup: crie o primeiro usuário
+   (nome, e-mail e senha). Depois disso o setup fecha — sem cadastro
+   aberto, a instância é só sua.
+
+Quem chega deslogado na raiz vê a página de apresentação do Guardei;
+logado, a raiz é a sua Visão geral. A apresentação também fica em
+`/sobre`, para mostrar e compartilhar.
+
 > O Guardei não guarda o dinheiro de ninguém. Você guarda no seu banco, do
 > seu jeito, e usa o Guardei para planejar, marcar cada depósito e manter a
 > motivação.
@@ -20,12 +38,16 @@ própria conta da Cloudflare e os dados ficam só com ela.
   as já depositadas.
 - Marcar cada depósito, acompanhar progresso, quanto falta e qual é o
   próximo depósito.
+- **Seleção múltipla**: toque nas semanas/caixinhas para selecionar
+  várias e depositar (ou sacar) de uma vez, com confirmação.
+- **Medalhas de economia** com requisitos ocultos: mais de 30 conquistas
+  calculadas dos depósitos reais, reveladas só quando você as conquista.
+  Sacar um depósito recalcula tudo.
 - Editar e excluir desafios.
 - Conta com e-mail e senha, criada no primeiro acesso (setup). Não há
   cadastro aberto: a instância é sua.
 
-Nos próximos passos: meta livre, simulação de rendimento e o botão
-**Deploy to Cloudflare** para hospedar a sua instância com poucos cliques.
+Nos próximos passos: meta livre e simulação de rendimento.
 
 ## Como rodar localmente
 
@@ -75,8 +97,8 @@ senha. Se esquecer, quem hospeda pode redefinir o hash direto no banco D1.
 Um Worker só na raiz serve a interface (Vue 3 + TypeScript + Vite + Pinia +
 Router, Tailwind) e a API (Hono + TypeScript) na mesma origem, com Drizzle
 ORM sobre Cloudflare D1. Sem segredos obrigatórios: o `database_id` no
-`wrangler.jsonc` é um placeholder que será provisionado pelo botão de
-deploy numa parte posterior.
+`wrangler.jsonc` é um placeholder que o botão **Deploy to Cloudflare**
+substitui pelo D1 provisionado na conta de quem hospeda.
 
 ```
 src/

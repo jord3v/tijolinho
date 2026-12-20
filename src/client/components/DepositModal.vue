@@ -42,7 +42,10 @@ async function submit() {
   try {
     // Sempre pelo lote (tudo ou nada), mesmo para um único item:
     // o toque seleciona, o botão Depositar confirma aqui.
-    const data = await api<{ challenge: ChallengeDetail }>(
+    const data = await api<{
+      challenge: ChallengeDetail
+      unlockedMedals?: { name: string }[]
+    }>(
       `/api/challenges/${props.challenge.id}/deposits/batch`,
       {
         method: 'POST',
@@ -52,10 +55,17 @@ async function submit() {
         })
       }
     )
+    const depositMessage = multiple.value
+      ? `${props.deposits.length} depósitos feitos no desafio ${props.challenge.name} · ${formatCents(totalCents.value)}.`
+      : `Depósito de ${formatCents(props.deposits[0].amountCents)} feito no desafio ${props.challenge.name}.`
+    // Um toast só: medalha desbloqueada entra na mesma mensagem.
+    const unlocked = data.unlockedMedals ?? []
     store.toast(
-      multiple.value
-        ? `${props.deposits.length} depósitos feitos no desafio ${props.challenge.name} · ${formatCents(totalCents.value)}.`
-        : `Depósito de ${formatCents(props.deposits[0].amountCents)} feito no desafio ${props.challenge.name}.`
+      unlocked.length === 0
+        ? depositMessage
+        : unlocked.length === 1
+          ? `Medalha desbloqueada: ${unlocked[0].name}. ${depositMessage}`
+          : `${unlocked.length} medalhas desbloqueadas: ${unlocked.map((m) => m.name).join(', ')}. ${depositMessage}`
     )
     emit('done', data.challenge)
   } catch (err) {

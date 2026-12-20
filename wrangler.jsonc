@@ -14,9 +14,11 @@
   "vars": {
     "APP_NAME": "Guardei"
   },
-  // O database_id abaixo é um placeholder: numa parte posterior, o botão
-  // "Deploy to Cloudflare" provisiona o D1 da instância de quem hospeda e
-  // substitui este valor. Localmente, o wrangler usa um D1 local em .wrangler/.
+  // O database_id abaixo é um placeholder: o botão "Deploy to
+  // Cloudflare" provisiona o D1 da instância de quem hospeda e
+  // substitui este valor no repositório clonado. As migrations em
+  // migrations/ são aplicadas pelo script "deploy" do package.json
+  // (pelo binding DB). Localmente, o wrangler usa um D1 em .wrangler/.
   "d1_databases": [
     {
       "binding": "DB",

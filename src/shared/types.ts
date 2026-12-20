@@ -72,4 +72,28 @@ export interface Overview {
   challenges: ChallengeSummary[]
   nextDeposit: OverviewNextDeposit | null
   recentDeposits: OverviewRecentDeposit[]
+  medals: MedalsSummary
+}
+
+/** Medalha já conquistada. Bloqueadas nunca atravessam a API:
+ *  nome, requisito e progresso ficam só no servidor. */
+export interface EarnedMedal {
+  id: string
+  name: string
+  description: string
+  icon: string
+  earnedAt: number
+}
+
+export interface MedalsSummary {
+  earnedCount: number
+  total: number
+  secretCount: number
+  currentStreak: number
+  bestStreak: number
+  recent: EarnedMedal[]
+}
+
+export interface MedalsGallery extends MedalsSummary {
+  earned: EarnedMedal[]
 }

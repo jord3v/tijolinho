@@ -10,13 +10,19 @@ const store = useAppStore()
 
 async function logout() {
   await store.logout()
-  await router.replace('/login')
+  await router.replace('/')
 }
+
+// Landing, login e setup têm cabeçalho próprio; o do app é só para
+// as telas logadas.
+const publicRoute = () =>
+  ['landing', 'login', 'setup'].includes(String(route.name)) ||
+  (route.name === 'home' && !store.user)
 </script>
 
 <template>
   <div class="min-h-screen">
-    <header class="bg-white border-b border-slate-200 sticky top-0" style="z-index: 40">
+    <header v-if="!publicRoute()" class="bg-white border-b border-slate-200 sticky top-0" style="z-index: 40">
       <div
         class="flex items-center gap-2 px-4 sm:gap-4 md:px-6"
         style="min-height: 4rem; max-width: 72rem; margin: 0 auto"
@@ -27,7 +33,7 @@ async function logout() {
           aria-label="Guardei — Visão geral"
         >
           <PiggyBank :size="24" :stroke-width="2" class="text-[var(--accent)]" aria-hidden="true" />
-          Guardei
+          <span class="hidden min-[420px]:inline">Guardei</span>
         </RouterLink>
         <nav v-if="store.user" aria-label="Principal" class="flex items-center">
           <RouterLink
@@ -51,6 +57,17 @@ async function logout() {
             "
           >
             Desafios
+          </RouterLink>
+          <RouterLink
+            to="/medalhas"
+            class="px-2 py-2 text-sm font-semibold whitespace-nowrap no-underline border-b-2 sm:px-3"
+            :class="
+              route.path.startsWith('/medalhas')
+                ? 'text-blue-700 border-blue-700'
+                : 'text-slate-600 border-transparent'
+            "
+          >
+            Medalhas
           </RouterLink>
         </nav>
         <div v-if="store.user" class="flex items-center gap-3" style="margin-left: auto">
