@@ -2,6 +2,15 @@
 
 ## Não lançado (v1.1.0)
 
+- **README refeito**: apresentação do projeto, o que faz em lista curta e
+  instalação em passos sucintos (Deploy to Cloudflare → contas →
+  confirmar o deploy → setup do primeiro usuário → salvar na tela
+  inicial e ativar notificações), além de como atualizar a instância e
+  rodar localmente.
+- A tag/release **v1.0.0** da época em que o projeto se chamava Guardei
+  foi arquivada (removida do GitHub); o histórico dela segue registrado
+  abaixo.
+
 - **Novo nome: Tijolinho** (antes Guardei) — construir a reserva um
   depósito por vez. Nome trocado em tudo: interface, landing,
   repositório, Worker, banco e ícones (BrickWall oficial do Lucide

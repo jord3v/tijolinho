@@ -1,124 +1,88 @@
 # Tijolinho
 
-Construa sua reserva um depósito por vez — cada depósito é um
-tijolinho. Desafios de 52 semanas e caixinhas na sua própria instância. O Tijolinho é **self-hosted**: cada pessoa hospeda a sua cópia na
-própria conta da Cloudflare e os dados ficam só com ela.
+**Construa sua reserva, um tijolinho por vez.**
+
+O Tijolinho transforma guardar dinheiro em desafio: cada depósito é um
+tijolinho na construção da sua reserva — semana a semana ou caixinha a
+caixinha. É **self-hosted**: você hospeda a sua própria instância na sua
+conta da Cloudflare, e os seus dados ficam só com você.
+
+🌐 Página do projeto: <https://tijolinho-6ww.pages.dev>
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/jord3v/tijolinho)
 
-## Hospede a sua instância
+> O Tijolinho não guarda o seu dinheiro: você guarda no seu banco, do seu
+> jeito, e registra cada depósito aqui para planejar, acompanhar e manter
+> a motivação.
 
-1. Clique no botão **Deploy to Cloudflare** acima. Se ainda não tiver,
-   crie as contas gratuitas do GitHub e da Cloudflare no caminho.
-2. A Cloudflare copia este repositório para a sua conta, provisiona o
-   Worker e o banco D1 e aplica as migrations (pelo script `deploy` do
-   `package.json`, usando o binding `DB`). Não há segredos obrigatórios
-   para configurar.
-3. Abra a URL da sua instância e faça o setup: crie o primeiro usuário
-   (nome, e-mail e senha). Depois disso o setup fecha — sem cadastro
-   aberto, a instância é só sua.
+## O que faz
 
-### Qual é a URL da minha instância?
+- **Desafio de 52 semanas** — você informa o valor inicial; na semana 1
+  guarda esse valor, na semana 2 o dobro, e assim por diante (começando
+  com R$ 15, são R$ 20.670 ao fim do ano), com as semanas agrupadas por
+  mês e a composição em cédulas de cada depósito.
+- **Desafio das caixinhas** — depósitos sorteados com as notas reais do
+  real (R$ 2 a R$ 200): você escolhe a quantidade, as cédulas e o nível
+  (fácil, médio ou difícil), com opção de ocultar as já depositadas.
+- **Seleção múltipla** — toque em várias semanas/caixinhas e deposite (ou
+  saque) de uma vez, com confirmação.
+- **Visão geral** — quanto já guardou, quanto falta, próximo depósito e
+  depósitos recentes.
+- **42 medalhas de economia secretas** — requisitos ocultos, calculadas
+  dos seus depósitos reais; a bloqueada aparece em cinza e a conquistada
+  revela o feito e a data.
+- **Central de notificações + push no celular** — medalha desbloqueada e
+  desafio concluído na hora; depósito vencendo/atrasado e sequência em
+  risco no aviso diário das 9h (horário de São Paulo), mesmo com o app
+  fechado.
+- **PWA instalável** — salve na tela inicial e use como aplicativo.
+- **Self-hosted** — sua instância, seus dados, sem cadastro aberto e sem
+  segredos para configurar.
 
-A URL já nasce ativa (o `wrangler.jsonc` declara
-`"workers_dev": true`, então não precisa habilitar nada em
-Domains & Routes depois do deploy). Ela segue o padrão:
+## Instalação
 
-```
-https://<nome-do-worker>.<subdomínio-da-sua-conta>.workers.dev
-```
+Pré-requisitos: uma conta gratuita no [GitHub](https://github.com) e uma
+na [Cloudflare](https://www.cloudflare.com) (dá para criar as duas no
+caminho). Nada para instalar no seu computador.
 
-O nome do Worker é `tijolinho`; se já existir outro Worker com esse
-nome na sua conta, a Cloudflare acrescenta um sufixo (ex.:
-`tijolinho2.<subdomínio>.workers.dev`) — por isso o nome exato só dá
-para confirmar ao fim do deploy, na tela de sucesso, ou em
-Workers & Pages → seu Worker → Domains & Routes.
+1. **Clique no botão Deploy to Cloudflare** acima (ou na
+   [página do projeto](https://tijolinho-6ww.pages.dev)).
+2. **Entre com suas contas** do GitHub e da Cloudflare — ou crie as contas
+   gratuitas se ainda não tiver.
+3. **Confirme o deploy.** A Cloudflare clona este repositório para a sua
+   conta, provisiona o Worker e o banco D1 e aplica as migrations. A URL
+   já nasce ativa, no padrão
+   `https://tijolinho.<subdomínio-da-sua-conta>.workers.dev` (com sufixo no
+   nome se já houver outro Worker igual na conta) — sem habilitar nada
+   manualmente. Nenhum segredo para configurar.
+4. **Abra a URL e faça o setup**: crie o primeiro usuário (nome, e-mail e
+   senha). Depois disso o setup fecha — a instância é só sua, sem
+   cadastro aberto.
+5. **No celular**, aceite o convite para salvar na tela inicial (no
+   iPhone: Compartilhar → Adicionar à Tela de Início e abra pelo ícone) e
+   ative as notificações em **sino → Avisos no celular**.
 
-### No celular (PWA e notificações)
+Pronto: crie seu primeiro desafio e deposite o primeiro tijolinho. 🧱
 
-O Tijolinho é instalável: ao abrir no celular logado, ele sugere
-salvar na tela inicial (Android mostra o botão de instalar; iPhone
-mostra o passo Compartilhar → Adicionar à Tela de Início). Depois
-de instalado, ative **Notificações no celular** na central de
-notificações (sino → Avisos no celular): medalha desbloqueada e
-desafio concluído avisam na hora; depósito vencendo/atrasado e
-sequência em risco avisam no cron diário das 9h (horário de São
-Paulo), mesmo com o app fechado. No iPhone, as notificações só
-funcionam com o app salvo na Tela de Início. Não há nenhum segredo
-para configurar: as chaves de push (VAPID) são geradas pela própria
-instância na primeira ativação e ficam guardadas no banco dela.
+## Atualizar sua instância
 
-Quem faz deploy recebe **só o sistema**: instância nova abre no setup,
-depois deslogado abre no login e logado na Visão geral. Não há landing
-dentro da instância.
+Sua instância segue o repositório clonado na sua conta, não este. Para
+atualizar: no GitHub, abra o seu clone e clique em **Sync fork** para
+sincronizar com este repositório. O build na Cloudflare redeploya sozinho,
+aplica as migrations novas e preserva os seus dados.
 
-## Página de divulgação (landing)
+## Desenvolvimento local
 
-A landing do projeto está publicada em
-<https://tijolinho-6ww.pages.dev>, num projeto **Cloudflare Pages**
-separado (projeto `tijolinho`), com o botão oficial **Deploy to
-Cloudflare** — é a página para mostrar o Tijolinho e mandar a pessoa
-para o deploy da própria instância.
-
-O fonte dela fica em [`landing/index.html`](landing/index.html), fora
-do sistema e do bundle do Worker: um arquivo estático
-autossuficiente. Quem hospeda a própria instância não recebe nem
-serve essa página.
-
-### Como atualizar a landing
-
-O projeto Pages está conectado a este repositório (branch `main`,
-pasta de saída `landing`, sem comando de build). Para atualizar a
-página, basta alterar `landing/index.html` e fazer push na `main`:
-a Cloudflare republica o Pages automaticamente quando algo em
-`landing/` muda. Pushes que não tocam em `landing/` não geram novo
-deploy da landing. Para republicar sem mudança de código, use
-Workers & Pages → `tijolinho` → Create deployment no painel da
-Cloudflare.
-
-> O Tijolinho não guarda o dinheiro de ninguém. Você guarda no seu banco, do
-> seu jeito, e usa o Tijolinho para planejar, marcar cada depósito e manter a
-> motivação.
-
-## O que tem hoje
-
-- **Desafio de 52 semanas**: você informa o valor inicial e o dia da semana
-  do depósito; na semana 1 guarda o valor inicial, na semana 2 o dobro, e
-  assim por diante. Com valor inicial de R$ 15,00, por exemplo, são
-  R$ 20.670,00 ao final do ano.
-- **Desafio das caixinhas**: você escolhe quantos depósitos, quais cédulas
-  podem ser sorteadas (R$ 2 a R$ 200) e o nível (fácil, médio ou difícil);
-  cada caixinha é uma nota real para tocar e guardar, com opção de ocultar
-  as já depositadas.
-- Marcar cada depósito, acompanhar progresso, quanto falta e qual é o
-  próximo depósito.
-- **Seleção múltipla**: toque nas semanas/caixinhas para selecionar
-  várias e depositar (ou sacar) de uma vez, com confirmação.
-- **Medalhas de economia** com requisitos ocultos: 42 conquistas
-  calculadas dos depósitos reais; a bloqueada aparece em cinza e a
-  conquistada revela o feito e a data. Sacar recalcula tudo.
-- **Central de notificações**: sino com badge e histórico — medalha
-  desbloqueada, desafio concluído, depósito vencendo ou atrasado.
-- Editar e excluir desafios.
-- Conta com e-mail e senha, criada no primeiro acesso (setup). Não há
-  cadastro aberto: a instância é sua.
-
-Nos próximos passos: meta livre e simulação de rendimento.
-
-## Como rodar localmente
-
-Pré-requisitos: Node.js 20 ou mais recente.
+Pré-requisito: Node.js 20 ou mais recente.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Isso compila a interface, aplica as migrations num banco D1 local e sobe o
-Worker em <http://localhost:8787>. Na primeira abertura, o Tijolinho pede a
-criação do primeiro usuário em `/setup`.
-
-Outros comandos:
+Isso compila a interface, aplica as migrations num banco D1 local e sobe
+o Worker em <http://localhost:8787>. Na primeira abertura, o Tijolinho
+pede a criação do primeiro usuário em `/setup`.
 
 ```bash
 npm test          # testes automatizados
@@ -126,41 +90,9 @@ npm run typecheck # checagem de tipos (front e servidor)
 npm run build     # build da interface em dist/
 ```
 
-## Arquitetura e segurança
-
-Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md) e
-[docs/SEGURANCA.md](docs/SEGURANCA.md). Versões em
-[CHANGELOG.md](CHANGELOG.md).
-
-## Segurança
-
-- Senhas com hash PBKDF2-HMAC-SHA256 e salt único por usuário (100 mil
-  iterações, o máximo do WebCrypto dos Workers); a senha nunca é guardada
-  em texto puro.
-- Sessão opaca e revogável no servidor; o banco guarda só o hash do token.
-  Cookie `HttpOnly`, `SameSite=Lax` e `Secure` (relaxado apenas em
-  `localhost` de desenvolvimento). A sessão expira em 7 dias e o logout a
-  revoga na hora.
-- Limite de tentativas de login por e-mail/IP, com mensagem de erro
-  genérica que não revela se o e-mail existe.
-- Cada usuário só acessa os próprios desafios; todas as rotas da API são
-  protegidas, exceto setup (só quando ainda não há usuário), login e health.
-- Validação de entrada no servidor em todos os endpoints e headers de
-  segurança nas respostas da API.
-
-### Pendência conhecida: recuperação de senha
-
-Ainda não há fluxo de “esqueci minha senha”, porque ele depende de um
-provedor de e-mail configurado na instância. Por enquanto, guarde bem a sua
-senha. Se esquecer, quem hospeda pode redefinir o hash direto no banco D1.
-
-## Estrutura
-
-Um Worker só na raiz serve a interface (Vue 3 + TypeScript + Vite + Pinia +
-Router, Tailwind) e a API (Hono + TypeScript) na mesma origem, com Drizzle
-ORM sobre Cloudflare D1. Sem segredos obrigatórios: o `database_id` no
-`wrangler.jsonc` é um placeholder que o botão **Deploy to Cloudflare**
-substitui pelo D1 provisionado na conta de quem hospeda.
+Estrutura: um Worker só serve a interface (Vue 3 + TypeScript + Vite +
+Pinia + Router, Tailwind) e a API (Hono + TypeScript) na mesma origem,
+com Drizzle ORM sobre Cloudflare D1.
 
 ```
 src/
@@ -169,8 +101,22 @@ src/
   shared/   regras dos desafios e tipos compartilhados
 migrations/ schema do banco D1
 tests/      testes automatizados
-landing/    página de divulgação (fora do sistema, ver acima)
+landing/    página de divulgação (fora do sistema)
 ```
+
+A landing em [`landing/index.html`](landing/index.html) é a página pública
+do projeto, publicada separadamente no Cloudflare Pages — quem faz deploy
+recebe só o sistema, sem landing dentro da instância. Alterar a landing e
+dar push na `main` republica a página automaticamente.
+
+## Segurança e privacidade
+
+Senha com hash forte e salt único, sessão opaca e revogável, limite de
+tentativas de login e isolamento total entre usuários. Como cada pessoa
+hospeda a própria instância, não existe banco central com os dados de
+todo mundo. Detalhes em [docs/SEGURANCA.md](docs/SEGURANCA.md) e
+[docs/ARQUITETURA.md](docs/ARQUITETURA.md); versões em
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Licença
 
