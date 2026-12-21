@@ -1,6 +1,12 @@
 # Changelog
 
-## Não lançado
+## Não lançado (v1.1.0)
+
+- **Novo nome: Tijolinho** (antes Guardei) — construir a reserva um
+  depósito por vez. Nome trocado em tudo: interface, landing,
+  repositório, Worker, banco e ícones (BrickWall oficial do Lucide
+  no lugar do porquinho, com terracota discreto como assinatura da
+  marca). A medalha "Cofrinho cheio" virou "Primeira parede".
 
 - **PWA instalável + notificações no celular**: manifest, ícones e
   service worker (sem cache de HTML/JS/API, para deploy nunca ficar
@@ -23,9 +29,11 @@
   mock com cédulas reais, os dois desafios, depositar/sacar em
   massa, visão geral, medalhas secretas com nomes em cinza, central
   de notificações, self-host em 3 passos e privacidade), com o
-  PiggyBank oficial do Lucide no topo, rodapé e favicon.
+  PiggyBank oficial do Lucide no topo, rodapé e favicon
+  (ícone da época, antes da renomeação para Tijolinho).
 - Landing de divulgação publicada em Cloudflare Pages separado
-  (<https://guardei-b6p.pages.dev>, projeto `guardei` conectado a
+  (<https://guardei-b6p.pages.dev> na época, projeto `guardei`
+  conectado a
   este repositório): push em `landing/` na `main` republica a
   página automaticamente. O sistema continua sem landing — quem
   faz deploy recebe só o app.
@@ -39,7 +47,7 @@
 
 ## v1.0.0 — 20 de dezembro de 2026
 
-Primeira versão marcada do Guardei.
+Primeira versão marcada, ainda com o nome Guardei.
 
 - Desafios de **52 semanas** e **caixinhas** com as notas reais do
   real, seleção múltipla para depositar e sacar em massa, visão

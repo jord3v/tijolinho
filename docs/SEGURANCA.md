@@ -1,4 +1,4 @@
-# Segurança do Guardei
+# Segurança do Tijolinho
 
 Resumo do que a aplicação faz hoje e do que falta. A instância é
 self-hosted: cada pessoa hospeda a sua, com os dados na própria

@@ -1,4 +1,4 @@
-# Arquitetura do Guardei
+# Arquitetura do Tijolinho
 
 Um Worker só, na raiz do repositório, serve a interface e a API na
 mesma origem. Quem hospeda clica em **Deploy to Cloudflare**, a
@@ -73,7 +73,7 @@ landing/    página de divulgação estática (fora do sistema e do
 - **Só o sistema na instância**: raiz deslogada cai no login e não há
   landing dentro do app; a página de divulgação vive em
   `landing/index.html` e é publicada separadamente num projeto
-  Cloudflare Pages (`guardei`, https://guardei-b6p.pages.dev)
+  Cloudflare Pages (`tijolinho`, https://tijolinho-6ww.pages.dev)
   conectado a este repositório — push em `landing/` na `main`
   republica a página, sem tocar em nenhuma instância do sistema.
 - **Navegação no padrão do Controle Financeiro Pessoal**: topo com

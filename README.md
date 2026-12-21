@@ -1,10 +1,10 @@
-# Guardei
+# Tijolinho
 
-Desafios para guardar dinheiro, um depósito de cada vez — na sua própria
-instância. O Guardei é **self-hosted**: cada pessoa hospeda a sua cópia na
+Construa sua reserva um depósito por vez — cada depósito é um
+tijolinho. Desafios de 52 semanas e caixinhas na sua própria instância. O Tijolinho é **self-hosted**: cada pessoa hospeda a sua cópia na
 própria conta da Cloudflare e os dados ficam só com ela.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/jord3v/guardei)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/jord3v/tijolinho)
 
 ## Hospede a sua instância
 
@@ -28,15 +28,15 @@ Domains & Routes depois do deploy). Ela segue o padrão:
 https://<nome-do-worker>.<subdomínio-da-sua-conta>.workers.dev
 ```
 
-O nome do Worker é `guardei`; se já existir outro Worker com esse
+O nome do Worker é `tijolinho`; se já existir outro Worker com esse
 nome na sua conta, a Cloudflare acrescenta um sufixo (ex.:
-`guardei4.<subdomínio>.workers.dev`) — por isso o nome exato só dá
+`tijolinho2.<subdomínio>.workers.dev`) — por isso o nome exato só dá
 para confirmar ao fim do deploy, na tela de sucesso, ou em
 Workers & Pages → seu Worker → Domains & Routes.
 
 ### No celular (PWA e notificações)
 
-O Guardei é instalável: ao abrir no celular logado, ele sugere
+O Tijolinho é instalável: ao abrir no celular logado, ele sugere
 salvar na tela inicial (Android mostra o botão de instalar; iPhone
 mostra o passo Compartilhar → Adicionar à Tela de Início). Depois
 de instalado, ative **Notificações no celular** na central de
@@ -55,9 +55,9 @@ dentro da instância.
 ## Página de divulgação (landing)
 
 A landing do projeto está publicada em
-<https://guardei-b6p.pages.dev>, num projeto **Cloudflare Pages**
-separado (projeto `guardei`), com o botão oficial **Deploy to
-Cloudflare** — é a página para mostrar o Guardei e mandar a pessoa
+<https://tijolinho-6ww.pages.dev>, num projeto **Cloudflare Pages**
+separado (projeto `tijolinho`), com o botão oficial **Deploy to
+Cloudflare** — é a página para mostrar o Tijolinho e mandar a pessoa
 para o deploy da própria instância.
 
 O fonte dela fica em [`landing/index.html`](landing/index.html), fora
@@ -73,11 +73,11 @@ página, basta alterar `landing/index.html` e fazer push na `main`:
 a Cloudflare republica o Pages automaticamente quando algo em
 `landing/` muda. Pushes que não tocam em `landing/` não geram novo
 deploy da landing. Para republicar sem mudança de código, use
-Workers & Pages → `guardei` → Create deployment no painel da
+Workers & Pages → `tijolinho` → Create deployment no painel da
 Cloudflare.
 
-> O Guardei não guarda o dinheiro de ninguém. Você guarda no seu banco, do
-> seu jeito, e usa o Guardei para planejar, marcar cada depósito e manter a
+> O Tijolinho não guarda o dinheiro de ninguém. Você guarda no seu banco, do
+> seu jeito, e usa o Tijolinho para planejar, marcar cada depósito e manter a
 > motivação.
 
 ## O que tem hoje
@@ -115,7 +115,7 @@ npm run dev
 ```
 
 Isso compila a interface, aplica as migrations num banco D1 local e sobe o
-Worker em <http://localhost:8787>. Na primeira abertura, o Guardei pede a
+Worker em <http://localhost:8787>. Na primeira abertura, o Tijolinho pede a
 criação do primeiro usuário em `/setup`.
 
 Outros comandos:
