@@ -3,18 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Guardei — desafios para guardar dinheiro</title>
-    <meta name="description" content="Guarde dinheiro com desafios de 52 semanas e caixinhas, na sua própria instância. O dinheiro fica no seu banco; o Guardei registra cada depósito e mantém a motivação, com medalhas de economia." />
+    <title>Tijolinho — construa sua reserva um depósito por vez</title>
+    <meta name="description" content="Construa sua reserva um depósito por vez: desafios de 52 semanas e caixinhas na sua própria instância. O dinheiro fica no seu banco; cada depósito é um tijolinho." />
     <meta name="theme-color" content="#2563eb" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Guardei — desafios para guardar dinheiro" />
+    <meta property="og:title" content="Tijolinho — construa sua reserva um depósito por vez" />
     <meta property="og:description" content="Desafios de 52 semanas e caixinhas para guardar dinheiro, self-hosted na sua conta Cloudflare. Seus dados ficam só com você." />
     <meta property="og:locale" content="pt_BR" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath%20d='M11%2017h3v2a1%201%200%200%200%201%201h2a1%201%200%200%200%201-1v-3a3.16%203.16%200%200%200%202-2h1a1%201%200%200%200%201-1v-2a1%201%200%200%200-1-1h-1a5%205%200%200%200-2-4V3a4%204%200%200%200-3.2%201.6l-.3.4H11a6%206%200%200%200-6%206v1a5%205%200%200%200%202%204v3a1%201%200%200%200%201%201h2a1%201%200%200%200%201-1z'/%3E%3Cpath%20d='M16%2010h.01'/%3E%3Cpath%20d='M2%208v1a2%202%200%200%200%202%202h1'/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23c2410c'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20width='18'%20height='18'%20x='3'%20y='3'%20rx='2'/%3E%3Cpath%20d='M12%209v6'/%3E%3Cpath%20d='M16%2015v6'/%3E%3Cpath%20d='M16%203v6'/%3E%3Cpath%20d='M3%2015h18'/%3E%3Cpath%20d='M3%209h18'/%3E%3Cpath%20d='M8%2015v6'/%3E%3Cpath%20d='M8%203v6'/%3E%3C/svg%3E" />
     <!--
-      Landing de divulgação do Guardei, publicada em
-      https://guardei-b6p.pages.dev (Cloudflare Pages, projeto
-      "guardei" conectado ao repositório; push em landing/ na main
+      Landing de divulgação do Tijolinho, publicada em
+      https://tijolinho-6ww.pages.dev (Cloudflare Pages, projeto
+      "tijolinho" conectado ao repositório; push em landing/ na main
       republica). Esta página NÃO faz parte do sistema: quem faz
       Deploy to Cloudflare recebe só o app (setup, login, desafios).
       Autossuficiente em um arquivo só, sem build. Ícones: Lucide
@@ -24,7 +24,7 @@
       :root {
         --bg: #f8fafc; --surface: #fff; --surface-2: #f1f5f9; --text: #0f172a;
         --dim: #64748b; --border: #e2e8f0; --accent: #2563eb;
-        --accent-soft: #eff6ff; --income: #16a34a; --warn: #d97706;
+        --accent-soft: #eff6ff; --brand: #c2410c; --brand-soft: #fff7ed; --income: #16a34a; --warn: #d97706;
         --warn-soft: #fffbeb; --radius: 12px;
       }
       * { box-sizing: border-box; }
@@ -42,11 +42,12 @@
         backdrop-filter: blur(6px); border-bottom: 1px solid var(--border);
       }
       .topbar { display: flex; align-items: center; gap: .75rem; min-height: 4rem; }
+      .brand svg { color: var(--brand); }
       .brand {
         display: inline-flex; align-items: center; gap: .5rem;
         font-size: 1.125rem; font-weight: 700; text-decoration: none; color: #0f172a;
       }
-      .brand svg { color: var(--accent); flex: none; }
+      .brand svg { color: var(--brand); flex: none; }
       .topnav { margin-left: auto; display: flex; align-items: center; gap: .5rem; }
       .github-link {
         display: none; align-items: center; gap: .375rem; padding: .5rem .75rem;
@@ -192,10 +193,10 @@
   <body>
     <header>
       <div class="wrap topbar">
-        <a class="brand" href="#" aria-label="Guardei"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z"/><path d="M16 10h.01"/><path d="M2 8v1a2 2 0 0 0 2 2h1"/></svg> Guardei</a>
+        <a class="brand" href="#" aria-label="Tijolinho"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 9v6"/><path d="M16 15v6"/><path d="M16 3v6"/><path d="M3 15h18"/><path d="M3 9h18"/><path d="M8 15v6"/><path d="M8 3v6"/></svg> Tijolinho</a>
         <nav class="topnav" aria-label="Divulgação">
-          <a class="github-link" href="https://github.com/jord3v/guardei" target="_blank" rel="noopener"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg> GitHub</a>
-          <a class="deploy-btn deploy-sm" href="https://deploy.workers.cloudflare.com/?url=https://github.com/jord3v/guardei" target="_blank" rel="noopener" aria-label="Deploy to Cloudflare"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" /></a>
+          <a class="github-link" href="https://github.com/jord3v/tijolinho" target="_blank" rel="noopener"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg> GitHub</a>
+          <a class="deploy-btn deploy-sm" href="https://deploy.workers.cloudflare.com/?url=https://github.com/jord3v/tijolinho" target="_blank" rel="noopener" aria-label="Deploy to Cloudflare"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" /></a>
         </nav>
       </div>
     </header>
@@ -205,14 +206,14 @@
         <div class="wrap hero-grid">
           <div class="rise">
             <p class="pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Open source · você hospeda a sua instância</p>
-            <h1>Guarde dinheiro com desafios que cabem no seu bolso</h1>
+            <h1>Construa sua reserva, um tijolinho por vez</h1>
             <p class="lead">
-              O Guardei não guarda o seu dinheiro: você guarda no seu banco, do seu jeito, e
-              registra cada depósito aqui para manter o ritmo — semana a semana ou caixinha a
-              caixinha.
+              O Tijolinho não guarda o seu dinheiro: você guarda no seu banco, do seu jeito, e
+              registra cada depósito aqui: cada um é um tijolinho na construção da sua reserva —
+              semana a semana ou caixinha a caixinha.
             </p>
             <div class="hero-cta">
-              <a class="deploy-btn deploy-lg" href="https://deploy.workers.cloudflare.com/?url=https://github.com/jord3v/guardei" target="_blank" rel="noopener" aria-label="Deploy to Cloudflare"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" /></a>
+              <a class="deploy-btn deploy-lg" href="https://deploy.workers.cloudflare.com/?url=https://github.com/jord3v/tijolinho" target="_blank" rel="noopener" aria-label="Deploy to Cloudflare"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" /></a>
               <a class="btn-outline-lg" href="#como-funciona">Ver como funciona</a>
             </div>
             <p class="hero-note">
@@ -221,7 +222,7 @@
             </p>
           </div>
 
-          <div class="mock rise" role="img" aria-label="Tela do Guardei: grade de caixinhas com notas reais, duas selecionadas para depositar">
+          <div class="mock rise" role="img" aria-label="Tela do Tijolinho: grade de caixinhas com notas reais, duas selecionadas para depositar">
             <div class="mock-head">
               <div>
                 <p class="mock-title">Caixinhas da viagem</p>
@@ -286,7 +287,7 @@
               </p>
             </article>
             <article class="card">
-              <span class="icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z"/><path d="M16 10h.01"/><path d="M2 8v1a2 2 0 0 0 2 2h1"/></svg></span>
+              <span class="icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 9v6"/><path d="M16 15v6"/><path d="M16 3v6"/><path d="M3 15h18"/><path d="M3 9h18"/><path d="M8 15v6"/><path d="M8 3v6"/></svg></span>
               <h3 class="small">Visão geral</h3>
               <p>
                 Quanto você já guardou, quanto falta para a meta, qual é o próximo depósito e os
@@ -324,7 +325,7 @@
         <div class="wrap block">
           <h2>Sua instância em 3 passos</h2>
           <p class="section-lead">
-            O Guardei é self-hosted: em vez de criar conta num serviço, você hospeda a sua cópia
+            O Tijolinho é self-hosted: em vez de criar conta num serviço, você hospeda a sua cópia
             na sua conta da Cloudflare.
           </p>
           <ol class="steps">
@@ -349,9 +350,9 @@
               <h3>Abra a URL e faça o setup</h3>
               <p>
                 A URL já nasce ativa, no padrão
-                <strong>guardei.&lt;subdomínio-da-sua-conta&gt;.workers.dev</strong> (com sufixo
+                <strong>tijolinho.&lt;subdomínio-da-sua-conta&gt;.workers.dev</strong> (com sufixo
                 no nome se já houver outro Worker igual na conta) — sem habilitar nada
-                manualmente. No primeiro acesso, o Guardei pede a criação do seu usuário.
+                manualmente. No primeiro acesso, o Tijolinho pede a criação do seu usuário.
                 Depois disso o setup fecha: a instância é só sua, sem cadastro aberto. No
                 celular, salve na tela inicial e ative as notificações para ser avisado de
                 medalhas e depósitos vencendo.
@@ -359,8 +360,8 @@
             </li>
           </ol>
           <div class="band-cta">
-            <a class="deploy-btn deploy-lg" href="https://deploy.workers.cloudflare.com/?url=https://github.com/jord3v/guardei" target="_blank" rel="noopener" aria-label="Deploy to Cloudflare"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" /></a>
-            <a class="btn-outline-lg" href="https://github.com/jord3v/guardei" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg> Ver o código no GitHub</a>
+            <a class="deploy-btn deploy-lg" href="https://deploy.workers.cloudflare.com/?url=https://github.com/jord3v/tijolinho" target="_blank" rel="noopener" aria-label="Deploy to Cloudflare"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" /></a>
+            <a class="btn-outline-lg" href="https://github.com/jord3v/tijolinho" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg> Ver o código no GitHub</a>
           </div>
         </div>
       </section>
@@ -377,7 +378,7 @@
             </p>
           </div>
           <ul class="checks">
-            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> O dinheiro fica no seu banco — o Guardei só registra e incentiva.</li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> O dinheiro fica no seu banco — o Tijolinho só registra e incentiva.</li>
             <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Sem rastreadores, sem anúncios e sem cadastro aberto na sua instância.</li>
             <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Funciona bem no celular: toque nas caixinhas, selecione várias e deposite.</li>
           </ul>
@@ -387,11 +388,11 @@
 
     <footer>
       <div class="wrap foot">
-        <span class="brand"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z"/><path d="M16 10h.01"/><path d="M2 8v1a2 2 0 0 0 2 2h1"/></svg> Guardei</span>
+        <span class="brand"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 9v6"/><path d="M16 15v6"/><path d="M16 3v6"/><path d="M3 15h18"/><path d="M3 9h18"/><path d="M8 15v6"/><path d="M8 3v6"/></svg> Tijolinho</span>
         <span>Desafios para guardar dinheiro, na sua própria instância.</span>
         <nav aria-label="Rodapé">
-          <a href="https://github.com/jord3v/guardei" target="_blank" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg> GitHub</a>
-          <a class="deploy-btn deploy-sm" href="https://deploy.workers.cloudflare.com/?url=https://github.com/jord3v/guardei" target="_blank" rel="noopener" aria-label="Deploy to Cloudflare"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" /></a>
+          <a href="https://github.com/jord3v/tijolinho" target="_blank" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg> GitHub</a>
+          <a class="deploy-btn deploy-sm" href="https://deploy.workers.cloudflare.com/?url=https://github.com/jord3v/tijolinho" target="_blank" rel="noopener" aria-label="Deploy to Cloudflare"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" /></a>
         </nav>
       </div>
     </footer>
