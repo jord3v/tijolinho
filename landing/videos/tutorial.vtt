@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.400 --> 00:00:05.924
+Quer ter o seu Tijolinho? Dá pra instalar em poucos minutos, e você não precisa programar nada.
+
+2
+00:00:07.374 --> 00:00:13.575
+Primeiro, entra na página do Tijolinho e clica no botão Deploy to Cloudflare. É esse botão colorido aqui.
+
+3
+00:00:16.525 --> 00:00:23.557
+Ele pede pra conectar suas contas do GitHub e da Cloudflare. Se você ainda não tem, dá pra criar na hora, é de graça.
+
+4
+00:00:25.207 --> 00:00:33.777
+Aí você escolhe um nome pro seu projeto. Esse nome vira o endereço do seu app, então escolhe um que você vai lembrar. Eu coloquei meu-tijolinho.
+
+5
+00:00:35.727 --> 00:00:43.959
+O banco de dados ele cria sozinho, e você não precisa preencher nenhuma senha nem chave. Confere se tá tudo no padrão e clica em Deploy.
+
+6
+00:00:45.909 --> 00:00:56.356
+Agora é só esperar um pouquinho enquanto ele monta tudo. No meu caso, levou menos de um minuto. Se o painel mostrar que a URL ainda não tá ativa, espera um tiquinho e recarrega a página.
+
+7
+00:00:58.906 --> 00:01:08.584
+Pronto, ele te entrega o endereço do seu Tijolinho. Abre o link, cria seu usuário, escolhe uma senha e confirma. A partir daí, só você entra, porque a instância é sua.
+
+8
+00:01:15.934 --> 00:01:22.597
+No celular, salva na tela inicial pra abrir igual aplicativo, e ativa os avisos pra ele te lembrar do depósito da semana.
+
+9
+00:01:25.947 --> 00:01:32.548
+E é isso. Seu Tijolinho no ar, na sua conta, com os seus dados. Agora é só escolher o primeiro desafio.
