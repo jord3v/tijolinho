@@ -2,9 +2,10 @@
 //
 // Avisos úteis e sem spam, persistidos por usuário e deduplicados
 // pela chave do evento: abrir o app dez vezes não gera dez avisos do
-// mesmo depósito atrasado. Não há push nem e-mail nesta entrega
-// (self-host sem provedor configurado); os avisos de vencimento são
-// gerados ao abrir o app / consultar a central, sem cron.
+// mesmo depósito atrasado. A central é a fonte do Web Push
+// (src/server/push.ts): medalha/desafio concluído empurram na hora;
+// vencimento e sequência em risco são sincronizados ao consultar a
+// central e pelo cron diário, para avisar com o app fechado.
 import { and, asc, count, desc, eq, isNull } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/d1'
 import { challengeDeposits, challenges, notifications } from './schema'
@@ -13,6 +14,7 @@ import type { AppNotification, NotificationType } from '../shared/types'
 
 type Db = ReturnType<typeof drizzle>
 type NotificationRow = typeof notifications.$inferSelect
+export type { NotificationRow }
 
 export function notificationFromRow(row: NotificationRow): AppNotification {
   return {
@@ -34,13 +36,15 @@ interface NewNotification {
   dedupeKey: string
 }
 
-/** Insere se a chave ainda não existe para o usuário (dedupe). */
+/** Insere se a chave ainda não existe para o usuário (dedupe).
+ *  Devolve a linha criada, ou null se já existia — quem chama usa
+ *  isso para empurrar só o que acabou de nascer. */
 export async function createNotification(
   database: Db,
   userId: string,
   input: NewNotification
-): Promise<void> {
-  await database
+): Promise<NotificationRow | null> {
+  const inserted = await database
     .insert(notifications)
     .values({
       id: crypto.randomUUID(),
@@ -54,15 +58,18 @@ export async function createNotification(
       createdAt: Date.now()
     })
     .onConflictDoNothing()
+    .returning()
+  return inserted[0] ?? null
 }
 
 export async function notifyMedalsUnlocked(
   database: Db,
   userId: string,
   medals: EarnedMedal[]
-): Promise<void> {
+): Promise<NotificationRow[]> {
+  const created: NotificationRow[] = []
   for (const medal of medals) {
-    await createNotification(database, userId, {
+    const row = await createNotification(database, userId, {
       type: 'medal_unlocked',
       title: `Medalha desbloqueada: ${medal.name}`,
       body: medal.description,
@@ -71,7 +78,9 @@ export async function notifyMedalsUnlocked(
       // em outro dia, é um desbloqueio novo e avisa outra vez.
       dedupeKey: `medal:${medal.id}:${medal.earnedAt}`
     })
+    if (row) created.push(row)
   }
+  return created
 }
 
 export async function notifyChallengeCompleted(
@@ -80,8 +89,8 @@ export async function notifyChallengeCompleted(
   challengeId: string,
   challengeName: string,
   completedAt: number
-): Promise<void> {
-  await createNotification(database, userId, {
+): Promise<NotificationRow | null> {
+  return createNotification(database, userId, {
     type: 'challenge_completed',
     title: 'Desafio concluído!',
     body: `Você completou o desafio ${challengeName}.`,
@@ -117,7 +126,11 @@ function addDays(isoDate: string, days: number): string {
  * antigo), para um desafio muito atrasado não virar dezenas de
  * avisos. Vence hoje/amanhã ou já venceu; caixinhas não têm data.
  */
-export async function syncDueNotifications(database: Db, userId: string): Promise<void> {
+export async function syncDueNotifications(
+  database: Db,
+  userId: string
+): Promise<NotificationRow[]> {
+  const created: NotificationRow[] = []
   const today = todaySaoPaulo()
   const tomorrow = addDays(today, 1)
   const rows = await database
@@ -139,23 +152,26 @@ export async function syncDueNotifications(database: Db, userId: string): Promis
     const next = pending[0]
     if (!next?.dueDate) continue
     if (next.dueDate < today) {
-      await createNotification(database, userId, {
+      const row = await createNotification(database, userId, {
         type: 'deposit_overdue',
         title: 'Depósito atrasado',
         body: `A semana ${next.weekNumber} de ${challenge.name} venceu em ${formatDateBr(next.dueDate)}.`,
         href: `/desafios/${challenge.id}`,
         dedupeKey: `deposit-overdue:${next.id}:${next.dueDate}`
       })
+      if (row) created.push(row)
     } else if (next.dueDate === today || next.dueDate === tomorrow) {
-      await createNotification(database, userId, {
+      const row = await createNotification(database, userId, {
         type: 'deposit_due',
         title: next.dueDate === today ? 'Depósito vence hoje' : 'Depósito vence amanhã',
         body: `A semana ${next.weekNumber} de ${challenge.name} vence em ${formatDateBr(next.dueDate)}.`,
         href: `/desafios/${challenge.id}`,
         dedupeKey: `deposit-due:${next.id}:${next.dueDate}`
       })
+      if (row) created.push(row)
     }
   }
+  return created
 }
 
 /**
@@ -168,12 +184,12 @@ export async function syncStreakRiskNotification(
   userId: string,
   currentStreak: number,
   hasDepositThisWeek: boolean
-): Promise<void> {
-  if (currentStreak < 2 || hasDepositThisWeek) return
+): Promise<NotificationRow | null> {
+  if (currentStreak < 2 || hasDepositThisWeek) return null
   const today = todaySaoPaulo()
   const date = new Date(`${today}T12:00:00Z`)
   const sunday = addDays(today, -date.getUTCDay())
-  await createNotification(database, userId, {
+  return createNotification(database, userId, {
     type: 'streak_risk',
     title: 'Sua sequência está em risco',
     body: `Você está há ${currentStreak} semanas guardando. Um depósito nesta semana mantém a sequência.`,

@@ -49,12 +49,22 @@ conta Cloudflare.
 - Erros internos respondem mensagem genérica, sem stack trace.
 - Nenhum segredo no repositório: o `database_id` do `wrangler.jsonc`
   é placeholder substituído pelo deploy de quem hospeda.
+- **Web Push sem segredo de deploy**: o par de chaves VAPID é gerado
+  pela própria instância na primeira ativação de notificações,
+  conferido (assinar/verificar) antes de guardar e persistido em
+  `app_settings` no D1 da instância — a chave privada nunca entra no
+  repositório nem é exposta pela API (só a pública, que é pública
+  por desenho). Endpoints de push passam por allowlist (Apple, FCM,
+  Mozilla, Windows) para a instância não virar cliente HTTP de
+  terceiros; assinaturas são isoladas por usuário, assinatura morta
+  (404/410) é removida e os logs não registram endpoint completo nem
+  chaves.
 
 ## O que falta (conhecido)
 
 - **Recuperação de senha**: depende de provedor de e-mail
   configurado na instância; não é simulada. Quem hospeda pode
   redefinir o hash direto no D1.
-- **Push/e-mail de notificações**: a central é dentro do app.
+- **E-mail de notificações**: push no celular existe (Web Push); e-mail não.
 - **2FA**: não implementado; a senha forte + limite de tentativas é
   a proteção atual de login.

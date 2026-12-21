@@ -47,10 +47,27 @@ landing/    página de divulgação estática (fora do sistema e do
 - **Medalhas recalculadas do estado real**: sacar pode fazer a
   medalha voltar a bloqueada. As definições vivem só no servidor;
   da bloqueada a API entrega apenas nome e ícone.
-- **Notificações sem cron/push**: medalha e desafio concluído avisam
-  na hora do evento; vencimento e sequência em risco são gerados ao
-  consultar a central, deduplicados por chave. Push/e-mail são
-  evolução futura (dependem de provedor configurado na instância).
+- **Central de notificações é a fonte do push**: medalha e desafio
+  concluído empurram na hora do evento; vencimento, atraso e
+  sequência em risco são sincronizados pelo cron diário do Worker
+  (`0 12 * * *` UTC = 9h em America/Sao_Paulo) e empurrados mesmo
+  com o app fechado. Dedupe por aparelho/notificação, rajada vira
+  resumo e horário silencioso 22h–7h para avisos comuns.
+- **PWA sem cache**: manifest + service worker só para push, clique
+  com deep link e `pushsubscriptionchange` — nunca cacheia HTML,
+  JS ou API, para um deploy novo nunca ficar preso em versão velha.
+  Ícones PNG são gerados no build (`scripts/generate-icons.mjs`).
+- **VAPID automático**: as chaves de push são geradas pela própria
+  instância na primeira ativação e guardadas em `app_settings` no
+  D1 dela — nenhum segredo obrigatório no deploy e nada no
+  repositório. Se a chave mudar, os aparelhos se reinscrevem
+  sozinhos ao abrir o app logado.
+- **URL de production automática**: `wrangler.jsonc` declara
+  `"workers_dev": true`, então o Deploy to Cloudflare já entrega a
+  instância em
+  `https://<nome-do-worker>.<subdomínio-da-conta>.workers.dev`
+  (com sufixo no nome se já houver outro Worker igual na conta),
+  sem habilitar nada manualmente em Domains & Routes.
 - **Sem cadastro aberto**: a instância nasce com zero usuários, o
   setup cria o primeiro e fecha na rota e na API.
 - **Só o sistema na instância**: raiz deslogada cai no login e não há

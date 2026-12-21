@@ -136,3 +136,19 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
   }
   return fields
 }
+
+// Assinatura de Web Push do aparelho (endpoint + chaves do navegador).
+export const pushSubscriptionSchema = z.object({
+  endpoint: z.string().trim().min(10, 'Assinatura inválida.').max(2048, 'Assinatura inválida.'),
+  keys: z.object({
+    p256dh: z.string().trim().min(10, 'Assinatura inválida.').max(256, 'Assinatura inválida.'),
+    auth: z.string().trim().min(5, 'Assinatura inválida.').max(128, 'Assinatura inválida.')
+  }),
+  // Endpoint anterior quando o navegador trocou a assinatura
+  // (pushsubscriptionchange) ou a chave VAPID mudou.
+  replacesEndpoint: z.string().trim().max(2048).optional()
+})
+
+export const pushEndpointSchema = z.object({
+  endpoint: z.string().trim().min(10, 'Assinatura inválida.').max(2048, 'Assinatura inválida.')
+})

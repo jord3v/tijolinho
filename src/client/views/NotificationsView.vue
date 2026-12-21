@@ -7,6 +7,7 @@ import { useRouter } from 'vue-router'
 import { BellOff, CheckCheck } from 'lucide-vue-next'
 import { api } from '../api'
 import { useAppStore } from '../stores/app'
+import PushSettings from '../components/PushSettings.vue'
 import type { AppNotification, NotificationsPage } from '../../shared/types'
 
 const store = useAppStore()
@@ -92,6 +93,8 @@ onMounted(load)
         Marcar todas como lidas
       </button>
     </div>
+
+    <PushSettings />
 
     <div class="toggle mt-4" role="tablist" aria-label="Filtrar notificações">
       <button

@@ -3,7 +3,17 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { hashPassword, randomToken, sha256Hex, verifyPassword } from './auth'
-import { challengeDeposits, challenges, loginAttempts, notifications, sessions, userMedals, users } from './schema'
+import {
+  challengeDeposits,
+  challenges,
+  loginAttempts,
+  notifications,
+  pushDeliveries,
+  pushSubscriptions,
+  sessions,
+  userMedals,
+  users
+} from './schema'
 import {
   listNotifications,
   notifyChallengeCompleted,
@@ -13,12 +23,27 @@ import {
 } from './notifications'
 import { evaluateMedals, type EarnedMedal, type MedalsEvaluation } from './medals'
 import {
+  baselineExisting,
+  base64UrlByteLength,
+  deleteSubscription,
+  dispatchPush,
+  endpointAllowed,
+  ensureVapidKeys,
+  pushFailureMessage,
+  readVapidKeys,
+  sendToSubscription,
+  vapidSelfCheck,
+  type PushEnv
+} from './push'
+import {
   challengePreferencesSchema,
   challengeSchema,
   depositBatchSchema,
   depositToggleSchema,
   depositUndoBatchSchema,
   fieldErrors,
+  pushEndpointSchema,
+  pushSubscriptionSchema,
   loginSchema,
   setupSchema
 } from './validation'
@@ -35,7 +60,7 @@ import type {
   PublicUser
 } from '../shared/types'
 
-export interface Env {
+export interface Env extends PushEnv {
   DB: D1Database
   ASSETS: Fetcher
   APP_NAME?: string
@@ -329,6 +354,37 @@ export function createApp() {
     }
   }
 
+  // Push imediato de medalha/desafio concluído: best-effort em segundo
+  // plano (waitUntil), nunca segura nem derruba a resposta do depósito.
+  function dispatchImmediatePush(c: AppContext, userId: string): void {
+    const task = dispatchPush(db(c.env), c.env, userId, { immediateOnly: true }).catch(() => undefined)
+    try {
+      c.executionCtx.waitUntil(task)
+    } catch {
+      void task
+    }
+  }
+
+  // Sincroniza os avisos derivados (vencimento + sequência em risco).
+  // Usado ao consultar a central e pelo cron diário do push.
+  async function syncDerivedNotifications(database: Db, userId: string): Promise<void> {
+    await syncDueNotifications(database, userId)
+    const { evaluation } = await syncMedals(database, userId)
+    const lastDeposit = await database
+      .select({ completedAt: challengeDeposits.completedAt })
+      .from(challengeDeposits)
+      .innerJoin(challenges, eq(challengeDeposits.challengeId, challenges.id))
+      .where(and(eq(challenges.userId, userId), isNotNull(challengeDeposits.completedAt)))
+      .orderBy(desc(challengeDeposits.completedAt))
+      .limit(1)
+    const now = new Date()
+    const sunday = new Date(now)
+    sunday.setUTCDate(now.getUTCDate() - now.getUTCDay())
+    sunday.setUTCHours(0, 0, 0, 0)
+    const hasDepositThisWeek = (lastDeposit[0]?.completedAt ?? 0) >= sunday.getTime()
+    await syncStreakRiskNotification(database, userId, evaluation.currentStreak, hasDepositThisWeek)
+  }
+
   app.get('/api/health', (c) => c.json({ ok: true }))
 
   app.get('/api/bootstrap', async (c) => {
@@ -537,25 +593,13 @@ export function createApp() {
   })
 
   // Central de notificações: consultar gera os avisos de vencimento
-  // e sequência em risco (deduplicados), sem cron nem push.
+  // e sequência em risco (deduplicados). Consultar NÃO empurra push:
+  // quem empurra é o evento imediato ou o cron da manhã — se o aviso
+  // for lido no app antes, ele não chega no celular depois.
   app.get('/api/notifications', requireUser, async (c) => {
     const database = db(c.env)
     const userId = c.get('user').id
-    await syncDueNotifications(database, userId)
-    const { evaluation } = await syncMedals(database, userId)
-    const lastDeposit = await database
-      .select({ completedAt: challengeDeposits.completedAt })
-      .from(challengeDeposits)
-      .innerJoin(challenges, eq(challengeDeposits.challengeId, challenges.id))
-      .where(and(eq(challenges.userId, userId), isNotNull(challengeDeposits.completedAt)))
-      .orderBy(desc(challengeDeposits.completedAt))
-      .limit(1)
-    const now = new Date()
-    const sunday = new Date(now)
-    sunday.setUTCDate(now.getUTCDate() - now.getUTCDay())
-    sunday.setUTCHours(0, 0, 0, 0)
-    const hasDepositThisWeek = (lastDeposit[0]?.completedAt ?? 0) >= sunday.getTime()
-    await syncStreakRiskNotification(database, userId, evaluation.currentStreak, hasDepositThisWeek)
+    await syncDerivedNotifications(database, userId)
     const onlyUnread = c.req.query('filter') === 'unread'
     const page = await listNotifications(database, userId, onlyUnread, 100)
     return c.json(page)
@@ -599,6 +643,192 @@ export function createApp() {
       .set({ readAt: Date.now() })
       .where(and(eq(notifications.userId, c.get('user').id), isNull(notifications.readAt)))
     return c.json({ ok: true, unreadCount: 0 })
+  })
+
+
+  // ---------- Web Push (PWA): assinatura por aparelho ----------
+  // A chave pública vem da instância: o par VAPID é gerado aqui na
+  // primeira ativação e guardado no banco (app_settings). Nenhum
+  // segredo para quem faz deploy configurar.
+  app.get('/api/push/status', requireUser, async (c) => {
+    const database = db(c.env)
+    const userId = c.get('user').id
+    const keys = await ensureVapidKeys(database, new URL(c.req.url).origin)
+    const endpoint = c.req.query('endpoint') ?? ''
+    const rows = await database
+      .select()
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.userId, userId))
+    const mine = endpoint ? rows.find((row) => row.endpoint === endpoint) : undefined
+    return c.json({
+      configured: true,
+      publicKey: keys.publicKey,
+      vapidValid: await vapidSelfCheck(keys),
+      subscribed: Boolean(mine),
+      devices: rows.length,
+      device: mine
+        ? { subscribedSince: mine.createdAt, lastSentAt: mine.lastSentAt }
+        : null
+    })
+  })
+
+  app.post('/api/push/subscriptions', requireUser, async (c) => {
+    const parsed = pushSubscriptionSchema.safeParse(await readJson(c))
+    if (!parsed.success) {
+      return c.json({ error: 'Confira os campos destacados.', fields: fieldErrors(parsed.error) }, 422)
+    }
+    if (!endpointAllowed(c.env, parsed.data.endpoint)) {
+      return c.json({ error: 'Endereço de notificação não reconhecido.' }, 400)
+    }
+    if (
+      base64UrlByteLength(parsed.data.keys.p256dh) !== 65 ||
+      base64UrlByteLength(parsed.data.keys.auth) < 16
+    ) {
+      return c.json({ error: 'Chaves da assinatura inválidas.' }, 400)
+    }
+    const database = db(c.env)
+    const userId = c.get('user').id
+    // Garante o par VAPID da instância antes de aceitar assinatura.
+    await ensureVapidKeys(database, new URL(c.req.url).origin)
+    const now = Date.now()
+    const userAgent = (c.req.header('User-Agent') ?? '').slice(0, 300) || null
+    const existing = await database
+      .select()
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.endpoint, parsed.data.endpoint))
+      .limit(1)
+    let subscriptionId: string
+    let isNew = false
+    if (existing[0]) {
+      subscriptionId = existing[0].id
+      await database
+        .update(pushSubscriptions)
+        .set({
+          userId,
+          p256dh: parsed.data.keys.p256dh,
+          auth: parsed.data.keys.auth,
+          userAgent,
+          updatedAt: now
+        })
+        .where(eq(pushSubscriptions.id, subscriptionId))
+      if (existing[0].userId !== userId) {
+        // Trocou de dono no mesmo aparelho: linha de base nova.
+        await database
+          .delete(pushDeliveries)
+          .where(eq(pushDeliveries.subscriptionId, subscriptionId))
+        await baselineExisting(database, userId, subscriptionId)
+      }
+    } else {
+      subscriptionId = crypto.randomUUID()
+      isNew = true
+      await database.insert(pushSubscriptions).values({
+        id: subscriptionId,
+        userId,
+        endpoint: parsed.data.endpoint,
+        p256dh: parsed.data.keys.p256dh,
+        auth: parsed.data.keys.auth,
+        userAgent,
+        createdAt: now,
+        updatedAt: now,
+        lastSentAt: null
+      })
+      await baselineExisting(database, userId, subscriptionId)
+    }
+    if (parsed.data.replacesEndpoint && parsed.data.replacesEndpoint !== parsed.data.endpoint) {
+      const old = await database
+        .select({ id: pushSubscriptions.id })
+        .from(pushSubscriptions)
+        .where(
+          and(
+            eq(pushSubscriptions.endpoint, parsed.data.replacesEndpoint),
+            eq(pushSubscriptions.userId, userId)
+          )
+        )
+        .limit(1)
+      if (old[0]) await deleteSubscription(database, old[0].id)
+    }
+    const rows = await database
+      .select({ value: count() })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.userId, userId))
+    return c.json(
+      { ok: true, subscribed: true, devices: rows[0]?.value ?? 0 },
+      isNew ? 201 : 200
+    )
+  })
+
+  app.post('/api/push/subscriptions/delete', requireUser, async (c) => {
+    const parsed = pushEndpointSchema.safeParse(await readJson(c))
+    if (!parsed.success) {
+      return c.json({ error: 'Confira os campos destacados.', fields: fieldErrors(parsed.error) }, 422)
+    }
+    const database = db(c.env)
+    const rows = await database
+      .select({ id: pushSubscriptions.id })
+      .from(pushSubscriptions)
+      .where(
+        and(
+          eq(pushSubscriptions.endpoint, parsed.data.endpoint),
+          eq(pushSubscriptions.userId, c.get('user').id)
+        )
+      )
+      .limit(1)
+    if (rows[0]) await deleteSubscription(database, rows[0].id)
+    return c.json({ ok: true, subscribed: false })
+  })
+
+  // Teste manual: envia na hora para ESTE aparelho, furando horário
+  // silencioso, e devolve o resultado real do serviço de push.
+  app.post('/api/push/test', requireUser, async (c) => {
+    const parsed = pushEndpointSchema.safeParse(await readJson(c))
+    if (!parsed.success) {
+      return c.json({ error: 'Confira os campos destacados.', fields: fieldErrors(parsed.error) }, 422)
+    }
+    const database = db(c.env)
+    const keys = await readVapidKeys(database)
+    if (!keys) {
+      return c.json({ error: 'As notificações ainda não foram ativadas nesta instância.' }, 503)
+    }
+    const rows = await database
+      .select()
+      .from(pushSubscriptions)
+      .where(
+        and(
+          eq(pushSubscriptions.endpoint, parsed.data.endpoint),
+          eq(pushSubscriptions.userId, c.get('user').id)
+        )
+      )
+      .limit(1)
+    const sub = rows[0]
+    if (!sub) {
+      return c.json({ error: 'Este aparelho não está com as notificações ativadas.' }, 404)
+    }
+    const result = await sendToSubscription(c.env, keys, sub, {
+      title: 'Notificações ativadas',
+      body: 'É assim que os avisos do Guardei vão chegar neste aparelho.',
+      url: '/notificacoes',
+      tag: 'guardei-push-test',
+      badgeCount: 0
+    })
+    if (result.outcome === 'dead') {
+      await deleteSubscription(database, sub.id)
+      return c.json(
+        { error: pushFailureMessage(result), pushStatus: result.status, pushReason: result.reason },
+        410
+      )
+    }
+    if (result.outcome !== 'sent') {
+      return c.json(
+        { error: pushFailureMessage(result), pushStatus: result.status, pushReason: result.reason },
+        502
+      )
+    }
+    const sentAt = Date.now()
+    await database
+      .update(pushSubscriptions)
+      .set({ lastSentAt: sentAt, updatedAt: sentAt })
+      .where(eq(pushSubscriptions.id, sub.id))
+    return c.json({ ok: true, sentAt, pushStatus: result.status })
   })
 
   app.post('/api/challenges', requireUser, async (c) => {
@@ -677,7 +907,8 @@ export function createApp() {
       ...depositInserts(database, depositRows)
     ])
     const { newly: unlockedMedals } = await syncMedals(database, c.get('user').id)
-    await notifyMedalsUnlocked(database, c.get('user').id, unlockedMedals)
+    const createdNotices = await notifyMedalsUnlocked(database, c.get('user').id, unlockedMedals)
+    if (createdNotices.length > 0) dispatchImmediatePush(c, c.get('user').id)
     const detail: ChallengeDetail = {
       ...summarize(challenge, depositRows),
       deposits: depositRows.map(depositFromRow)
@@ -880,17 +1111,19 @@ export function createApp() {
     const wasComplete = existing.every((deposit) => deposit.completedAt !== null)
     await database.batch(statements as [(typeof statements)[number], ...typeof statements])
     const { newly: unlockedMedals } = await syncMedals(database, c.get('user').id)
-    await notifyMedalsUnlocked(database, c.get('user').id, unlockedMedals)
+    const createdNotices = await notifyMedalsUnlocked(database, c.get('user').id, unlockedMedals)
     const deposits = await depositsOf(database, challenge.id)
     if (!wasComplete && deposits.every((deposit) => deposit.completedAt !== null)) {
-      await notifyChallengeCompleted(
+      const completedNotice = await notifyChallengeCompleted(
         database,
         c.get('user').id,
         challenge.id,
         challenge.name,
         Math.max(...deposits.map((deposit) => deposit.completedAt as number))
       )
+      if (completedNotice) createdNotices.push(completedNotice)
     }
+    if (createdNotices.length > 0) dispatchImmediatePush(c, c.get('user').id)
     const detail: ChallengeDetail = {
       ...summarize(challenge, deposits),
       deposits: deposits.map(depositFromRow)
@@ -992,23 +1225,25 @@ export function createApp() {
       .set({ completedAt })
       .where(eq(challengeDeposits.id, rows[0].id))
     const { newly: unlockedMedals } = await syncMedals(database, c.get('user').id)
-    if (parsed.data.completed) {
-      await notifyMedalsUnlocked(database, c.get('user').id, unlockedMedals)
-    }
+    const createdNotices = parsed.data.completed
+      ? await notifyMedalsUnlocked(database, c.get('user').id, unlockedMedals)
+      : []
     const deposits = await depositsOf(database, challenge.id)
     if (
       parsed.data.completed &&
       !wasComplete &&
       deposits.every((deposit) => deposit.completedAt !== null)
     ) {
-      await notifyChallengeCompleted(
+      const completedNotice = await notifyChallengeCompleted(
         database,
         c.get('user').id,
         challenge.id,
         challenge.name,
         Math.max(...deposits.map((deposit) => deposit.completedAt as number))
       )
+      if (completedNotice) createdNotices.push(completedNotice)
     }
+    if (createdNotices.length > 0) dispatchImmediatePush(c, c.get('user').id)
     const detail: ChallengeDetail = {
       ...summarize(challenge, deposits),
       deposits: deposits.map(depositFromRow)
@@ -1022,6 +1257,34 @@ export function createApp() {
   })
 
   app.notFound((c) => c.json({ error: 'Rota não encontrada.' }, 404))
+
+  // Cron diário (9h em America/Sao_Paulo): sincroniza vencimento e
+  // sequência de quem tem aparelho assinado e empurra o que nasceu,
+  // para avisar mesmo com o app fechado. Um usuário com problema não
+  // trava os demais.
+  ;(app as unknown as {
+    runScheduledPush: (env: Env, opts?: { fetchFn?: typeof fetch; now?: Date }) => Promise<unknown>
+  }).runScheduledPush = async (env: Env, opts: { fetchFn?: typeof fetch; now?: Date } = {}) => {
+      const database = db(env)
+      const totals = { users: 0, pushes: 0, notifications: 0, dead: 0, deferred: 0 }
+      const rows = await database
+        .selectDistinct({ userId: pushSubscriptions.userId })
+        .from(pushSubscriptions)
+      for (const row of rows) {
+        totals.users += 1
+        try {
+          await syncDerivedNotifications(database, row.userId)
+          const stats = await dispatchPush(database, env, row.userId, opts)
+          totals.pushes += stats.pushes
+          totals.notifications += stats.notifications
+          totals.dead += stats.dead
+          totals.deferred += stats.deferred
+        } catch {
+          /* segue para o próximo usuário */
+        }
+      }
+      return totals
+    }
   app.onError((error, c) => {
     console.error(error)
     return c.json({ error: 'Erro interno. Tente novamente.' }, 500)
@@ -1031,3 +1294,14 @@ export function createApp() {
 }
 
 export const app = createApp()
+
+export async function runScheduledPush(
+  env: Env,
+  opts: { fetchFn?: typeof fetch; now?: Date } = {}
+): Promise<unknown> {
+  return (
+    app as unknown as {
+      runScheduledPush: (env: Env, opts?: { fetchFn?: typeof fetch; now?: Date }) => Promise<unknown>
+    }
+  ).runScheduledPush(env, opts)
+}

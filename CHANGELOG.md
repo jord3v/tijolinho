@@ -2,6 +2,23 @@
 
 ## Não lançado
 
+- **PWA instalável + notificações no celular**: manifest, ícones e
+  service worker (sem cache de HTML/JS/API, para deploy nunca ficar
+  preso em versão velha); convite discreto para salvar na tela
+  inicial (Android com botão de instalar, iPhone com instruções);
+  Web Push a partir da central de notificações — medalha e desafio
+  concluído na hora, vencimento/atraso/sequência pelo cron diário
+  das 9h (America/Sao_Paulo), horário silencioso 22h–7h, dedupe por
+  aparelho e rajada virando resumo. As chaves VAPID são geradas
+  automaticamente pela instância e guardadas no banco dela: nenhum
+  segredo novo para configurar no deploy.
+- **URL `workers.dev` automática no deploy**: `wrangler.jsonc` agora
+  declara `"workers_dev": true`, então a URL de production já nasce
+  ativa após o Deploy to Cloudflare, sem habilitar manualmente em
+  Domains & Routes. Padrão documentado no README e na landing
+  (`https://<nome-do-worker>.<subdomínio-da-conta>.workers.dev`, com
+  sufixo se o nome já existir na conta).
+
 - Landing de divulgação restaurada para a versão completa (hero,
   mock com cédulas reais, os dois desafios, depositar/sacar em
   massa, visão geral, medalhas secretas com nomes em cinza, central

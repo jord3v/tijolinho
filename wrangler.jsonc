@@ -2,6 +2,17 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "guardei",
   "main": "src/server/index.ts",
+  // URL pública workers.dev habilitada já no deploy: sem isto, o fluxo
+  // do botão Deploy to Cloudflare pode deixar a URL de production
+  // desligada e a pessoa precisa habilitar na mão em Domains & Routes.
+  // A URL final é https://<nome-do-worker>.<subdomínio-da-conta>.workers.dev
+  // (o nome ganha sufixo se já houver outro Worker igual na conta).
+  "workers_dev": true,
+  "triggers": {
+    // 12h UTC = 9h em America/Sao_Paulo: push de depósito vencendo/
+    // atrasado e sequência em risco, com o app fechado.
+    "crons": ["0 12 * * *"]
+  },
   "compatibility_date": "2025-09-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },

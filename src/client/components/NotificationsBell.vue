@@ -145,13 +145,22 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
           </button>
         </li>
       </ul>
-      <RouterLink
-        to="/notificacoes"
-        class="block border-t border-[var(--border)] px-4 py-3 text-center text-sm font-semibold text-[var(--accent)] no-underline hover:bg-[var(--bg)]"
-        @click="open = false"
-      >
-        Ver todas
-      </RouterLink>
+      <div class="flex border-t border-[var(--border)]">
+        <RouterLink
+          to="/notificacoes"
+          class="block flex-1 px-4 py-3 text-center text-sm font-semibold text-[var(--accent)] no-underline hover:bg-[var(--bg)]"
+          @click="open = false"
+        >
+          Ver todas
+        </RouterLink>
+        <RouterLink
+          to="/notificacoes"
+          class="block flex-1 border-l border-[var(--border)] px-4 py-3 text-center text-sm font-semibold text-[var(--accent)] no-underline hover:bg-[var(--bg)]"
+          @click="open = false"
+        >
+          Avisos no celular
+        </RouterLink>
+      </div>
     </div>
   </div>
 </template>

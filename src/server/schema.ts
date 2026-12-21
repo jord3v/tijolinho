@@ -107,7 +107,7 @@ export const userMedals = sqliteTable(
 
 // Central de notificações: avisos persistidos por usuário, deduplicados
 // pela chave (dedupe_key) para o mesmo evento não virar spam ao abrir
-// o app várias vezes. Sem push/e-mail: a central é dentro do app.
+// o app várias vezes. A central também é a fonte do Web Push.
 export const notifications = sqliteTable(
   'notifications',
   {
@@ -127,5 +127,63 @@ export const notifications = sqliteTable(
     uniqueIndex('notifications_user_dedupe_idx').on(table.userId, table.dedupeKey),
     index('notifications_user_created_idx').on(table.userId, table.createdAt),
     index('notifications_user_read_idx').on(table.userId, table.readAt)
+  ]
+)
+
+// Configurações da instância (chave/valor). Guarda, por exemplo, o par
+// VAPID gerado automaticamente na primeira ativação do push — nenhum
+// segredo obrigatório no deploy e nada no repositório.
+export const appSettings = sqliteTable('app_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+// Assinatura de Web Push de um aparelho/navegador. O endpoint é único:
+// se outro usuário ativar no mesmo aparelho, a assinatura muda de dono.
+export const pushSubscriptions = sqliteTable(
+  'push_subscriptions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    userAgent: text('user_agent'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    lastSentAt: integer('last_sent_at')
+  },
+  (table) => [
+    uniqueIndex('push_subscriptions_endpoint_idx').on(table.endpoint),
+    index('push_subscriptions_user_idx').on(table.userId)
+  ]
+)
+
+// Um push por aparelho para cada notificação. `skipped` é a linha de
+// base da ativação: avisos antigos não disparam em rajada.
+export const pushDeliveries = sqliteTable(
+  'push_deliveries',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    notificationId: text('notification_id')
+      .notNull()
+      .references(() => notifications.id, { onDelete: 'cascade' }),
+    subscriptionId: text('subscription_id')
+      .notNull()
+      .references(() => pushSubscriptions.id, { onDelete: 'cascade' }),
+    status: text('status').notNull().default('sending'),
+    error: text('error'),
+    createdAt: integer('created_at').notNull(),
+    sentAt: integer('sent_at')
+  },
+  (table) => [
+    uniqueIndex('push_deliveries_dedupe_idx').on(table.notificationId, table.subscriptionId),
+    index('push_deliveries_user_idx').on(table.userId, table.createdAt)
   ]
 )

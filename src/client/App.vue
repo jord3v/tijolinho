@@ -10,6 +10,8 @@ import { LayoutDashboard, Medal, PiggyBank } from 'lucide-vue-next'
 import { useAppStore } from './stores/app'
 import Toasts from './components/Toasts.vue'
 import NotificationsBell from './components/NotificationsBell.vue'
+import InstallInvite from './components/InstallInvite.vue'
+import { syncPushSubscription } from './lib/push'
 
 const route = useRoute()
 const router = useRouter()
@@ -60,7 +62,16 @@ watch(
 onMounted(() => {
   document.addEventListener('click', onDocumentClick)
   document.addEventListener('keydown', onKeydown)
+  // Reconcilia a assinatura de push deste aparelho (chave trocada,
+  // troca de conta) sem pedir permissão nem mostrar erro.
+  if (store.user) void syncPushSubscription()
 })
+watch(
+  () => store.user?.id,
+  (id) => {
+    if (id) void syncPushSubscription()
+  }
+)
 onBeforeUnmount(() => {
   document.removeEventListener('click', onDocumentClick)
   document.removeEventListener('keydown', onKeydown)
@@ -127,10 +138,18 @@ async function logout() {
               {{ store.user.name }}
             </p>
             <p class="truncate px-4 pb-2 text-xs text-[var(--dim)]">{{ store.user.email }}</p>
+            <RouterLink
+              to="/notificacoes"
+              role="menuitem"
+              class="block border-t border-[var(--border)] px-4 py-2.5 text-sm font-medium text-[var(--text)] no-underline transition-colors hover:bg-[var(--bg)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]"
+              @click="userMenuOpen = false"
+            >
+              Notificações no celular
+            </RouterLink>
             <button
               type="button"
               role="menuitem"
-              class="block w-full border-t border-[var(--border)] px-4 py-2.5 text-left text-sm font-medium text-[var(--text)] transition-colors hover:bg-[var(--bg)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]"
+              class="block w-full px-4 py-2.5 text-left text-sm font-medium text-[var(--text)] transition-colors hover:bg-[var(--bg)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]"
               @click="logout"
             >
               Sair
@@ -185,5 +204,6 @@ async function logout() {
       </div>
     </nav>
   </div>
+  <InstallInvite v-if="!publicRoute && store.user" />
   <Toasts />
 </template>

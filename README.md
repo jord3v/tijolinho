@@ -18,6 +18,36 @@ própria conta da Cloudflare e os dados ficam só com ela.
    (nome, e-mail e senha). Depois disso o setup fecha — sem cadastro
    aberto, a instância é só sua.
 
+### Qual é a URL da minha instância?
+
+A URL já nasce ativa (o `wrangler.jsonc` declara
+`"workers_dev": true`, então não precisa habilitar nada em
+Domains & Routes depois do deploy). Ela segue o padrão:
+
+```
+https://<nome-do-worker>.<subdomínio-da-sua-conta>.workers.dev
+```
+
+O nome do Worker é `guardei`; se já existir outro Worker com esse
+nome na sua conta, a Cloudflare acrescenta um sufixo (ex.:
+`guardei4.<subdomínio>.workers.dev`) — por isso o nome exato só dá
+para confirmar ao fim do deploy, na tela de sucesso, ou em
+Workers & Pages → seu Worker → Domains & Routes.
+
+### No celular (PWA e notificações)
+
+O Guardei é instalável: ao abrir no celular logado, ele sugere
+salvar na tela inicial (Android mostra o botão de instalar; iPhone
+mostra o passo Compartilhar → Adicionar à Tela de Início). Depois
+de instalado, ative **Notificações no celular** na central de
+notificações (sino → Avisos no celular): medalha desbloqueada e
+desafio concluído avisam na hora; depósito vencendo/atrasado e
+sequência em risco avisam no cron diário das 9h (horário de São
+Paulo), mesmo com o app fechado. No iPhone, as notificações só
+funcionam com o app salvo na Tela de Início. Não há nenhum segredo
+para configurar: as chaves de push (VAPID) são geradas pela própria
+instância na primeira ativação e ficam guardadas no banco dela.
+
 Quem faz deploy recebe **só o sistema**: instância nova abre no setup,
 depois deslogado abre no login e logado na Visão geral. Não há landing
 dentro da instância.
