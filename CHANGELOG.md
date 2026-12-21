@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+- Landing de divulgação restaurada para a versão completa (hero,
+  mock com cédulas reais, os dois desafios, depositar/sacar em
+  massa, visão geral, medalhas secretas com nomes em cinza, central
+  de notificações, self-host em 3 passos e privacidade), com o
+  PiggyBank oficial do Lucide no topo, rodapé e favicon.
 - Landing de divulgação publicada em Cloudflare Pages separado
   (<https://guardei-b6p.pages.dev>, projeto `guardei` conectado a
   este repositório): push em `landing/` na `main` republica a
