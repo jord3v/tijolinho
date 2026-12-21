@@ -1,4 +1,4 @@
-// Central de notificações do Guardei.
+// Central de notificações do Tijolinho.
 //
 // Avisos úteis e sem spam, persistidos por usuário e deduplicados
 // pela chave do evento: abrir o app dez vezes não gera dez avisos do

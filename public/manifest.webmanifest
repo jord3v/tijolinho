@@ -1,7 +1,7 @@
 {
-  "name": "Guardei",
-  "short_name": "Guardei",
-  "description": "Desafios de 52 semanas e caixinhas para guardar dinheiro, na sua própria instância.",
+  "name": "Tijolinho",
+  "short_name": "Tijolinho",
+  "description": "Construa sua reserva um depósito por vez: desafios de 52 semanas e caixinhas na sua própria instância.",
   "lang": "pt-BR",
   "start_url": "/",
   "scope": "/",

@@ -5,7 +5,7 @@
 // API, como já era. Sem cadastro aberto depois disso.
 import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Check, PiggyBank, ShieldCheck } from 'lucide-vue-next'
+import { Check, BrickWall, ShieldCheck } from 'lucide-vue-next'
 import { api, ApiError } from '../api'
 import { useAppStore } from '../stores/app'
 import { focusFirstInvalid, validEmail } from '../utils'
@@ -88,7 +88,7 @@ async function submit() {
       body: JSON.stringify(form)
     })
     store.setSession(data.user)
-    store.toast('Conta criada. Bem-vindo ao Guardei!')
+    store.toast('Conta criada. Bem-vindo ao Tijolinho!')
     await router.replace('/')
   } catch (error) {
     if (error instanceof ApiError && Object.keys(error.fields).length) {
@@ -111,20 +111,20 @@ async function submit() {
     >
       <section class="border-b border-[var(--border)] p-6 sm:p-10" style="background: var(--bg)">
         <span class="inline-flex items-center gap-2 text-xl font-bold text-slate-900">
-          <PiggyBank :size="28" class="text-[var(--accent)]" aria-hidden="true" />
-          Guardei
+          <BrickWall :size="28" class="text-[var(--brand)]" aria-hidden="true" />
+          Tijolinho
         </span>
         <h1 class="font-display mt-5 text-3xl leading-tight font-bold text-slate-900">
           Bem-vindo à sua instância
         </h1>
         <p class="mt-2 max-w-2xl leading-relaxed text-[var(--dim)]">
-          Esta cópia do Guardei roda na sua conta e os dados ficam só com você. Crie o primeiro
-          usuário para começar a guardar — depois disso, o setup fecha e ninguém mais se cadastra
+          Esta cópia do Tijolinho roda na sua conta e os dados ficam só com você. Crie o primeiro
+          usuário para começar a construir sua reserva — depois disso, o setup fecha e ninguém mais se cadastra
           por aqui.
         </p>
       </section>
 
-      <section class="p-6 sm:p-10" aria-label="Configurar o Guardei">
+      <section class="p-6 sm:p-10" aria-label="Configurar o Tijolinho">
         <Stepper :steps="steps" :current="step" @select="goTo" />
 
         <form @submit.prevent="step === steps.length - 1 ? submit() : next()" novalidate>

@@ -1,4 +1,4 @@
-// Gera os ícones PNG do PWA a partir do PiggyBank oficial do Lucide
+// Gera os ícones PNG do PWA a partir do BrickWall oficial do Lucide
 // (o mesmo desenho do sistema), sem dependência nova: rasteriza os
 // traços por distância com supersampling e codifica PNG com o zlib
 // do Node. Roda antes do vite build (ver package.json); os PNGs
@@ -50,37 +50,20 @@ function encodePng(size, rgba) {
   ])
 }
 
-// ---- PiggyBank (Lucide, viewBox 24) aproximado por segmentos ----
-// Corpo: M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5
-// V20a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-2h2v2a1 1 0 0 0 1 1h2a1 1 0 0 0
-// 1-1v-4c1-.5 1.7-1 2-2h2a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-3V5c.2-.6.5-1 1-1z
-// Focinho: M2 9v1c0 1.1.9 2 2 2h1 · Olho: M16 11h.01
-function cubic(p0, p1, p2, p3, steps = 24) {
-  const points = []
-  for (let i = 1; i <= steps; i += 1) {
-    const t = i / steps
-    const u = 1 - t
-    points.push([
-      u ** 3 * p0[0] + 3 * u ** 2 * t * p1[0] + 3 * u * t ** 2 * p2[0] + t ** 3 * p3[0],
-      u ** 3 * p0[1] + 3 * u ** 2 * t * p1[1] + 3 * u * t ** 2 * p2[1] + t ** 3 * p3[1]
-    ])
-  }
-  return points
-}
-const BODY = [
-  [19, 5],
-  ...cubic([19, 5], [17.5, 5], [16.2, 6.4], [16, 7]),
-  ...cubic([16, 7], [12.5, 5.5], [5, 6.7], [5, 12]),
-  ...cubic([5, 12], [5, 13.8], [5, 15], [7, 16.5]),
-  [7, 20], [8, 21], [10, 21], [11, 20], [11, 18], [13, 18], [13, 20],
-  [14, 21], [16, 21], [17, 20], [17, 16],
-  ...cubic([17, 16], [18, 15.5], [18.7, 15], [19, 14]),
-  [21, 14], [22, 13], [22, 7], [21, 6], [18, 6], [18, 5],
-  ...cubic([18, 5], [18.2, 4.4], [18.5, 4], [19, 4]),
-  [19, 5]
+// ---- BrickWall (Lucide, viewBox 24) por segmentos ----
+// rect x=3 y=3 w=18 h=18 rx=2; verticais x=8/16 (topo e base),
+// x=12 (meio); horizontais y=9 e y=15.
+const LINES = [
+  // contorno arredondado aproximado
+  [[5,3],[19,3],[20.4,3.6],[21,5],[21,19],[20.4,20.4],[19,21],[5,21],[3.6,20.4],[3,19],[3,5],[3.6,3.6],[5,3]],
+  [[12,9],[12,15]],
+  [[16,15],[16,21]],
+  [[16,3],[16,9]],
+  [[3,15],[21,15]],
+  [[3,9],[21,9]],
+  [[8,15],[8,21]],
+  [[8,3],[8,9]]
 ]
-const SNOUT = [[2, 9], [2, 10], [2.6, 11.4], [4, 12], [5, 12]]
-const EYE = [16, 11]
 
 function distToSegment(px, py, x1, y1, x2, y2) {
   const dx = x2 - x1
@@ -89,9 +72,9 @@ function distToSegment(px, py, x1, y1, x2, y2) {
   return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
 }
 
-function pigDistance(x, y) {
-  let d = Math.hypot(x - EYE[0], y - EYE[1])
-  for (const line of [BODY, SNOUT]) {
+function brickDistance(x, y) {
+  let d = Infinity
+  for (const line of LINES) {
     for (let i = 0; i < line.length - 1; i += 1) {
       d = Math.min(d, distToSegment(x, y, line[i][0], line[i][1], line[i + 1][0], line[i + 1][1]))
     }
@@ -102,10 +85,10 @@ function pigDistance(x, y) {
 /** Cor RGBA num ponto do viewBox 24. kind: normal | maskable | badge */
 function sample(x, y, kind) {
   if (kind === 'badge') {
-    // Badge monocromático transparente: só o porquinho branco.
+    // Badge monocromático transparente: só o tijolo branco.
     const px = 12 + (x - 12) / 0.92
     const py = 12 + (y - 12) / 0.92
-    return pigDistance(px, py) <= 0.82 ? [...WHITE, 255] : [0, 0, 0, 0]
+    return brickDistance(px, py) <= 0.82 ? [...WHITE, 255] : [0, 0, 0, 0]
   }
   let px = x
   let py = y
@@ -121,7 +104,7 @@ function sample(x, y, kind) {
     px = 12 + (x - 12) / 0.8
     py = 12 + (y - 12) / 0.8
   }
-  if (pigDistance(px, py) <= 0.8) return [...WHITE, 255]
+  if (brickDistance(px, py) <= 0.8) return [...WHITE, 255]
   return [...BLUE, 255]
 }
 

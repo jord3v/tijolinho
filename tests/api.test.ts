@@ -97,7 +97,7 @@ describe('setup e autenticação', () => {
     expect(setup.status).toBe(201)
     expect(setup.body.user.email).toBe('pessoa@example.com')
     expect(setup.body.user.passwordHash).toBeUndefined()
-    expect(setup.cookie).toContain('guardei_session=')
+    expect(setup.cookie).toContain('tijolinho_session=')
     const setCookie = setup.headers.get('set-cookie') ?? ''
     expect(setCookie).toContain('HttpOnly')
     expect(setCookie).toContain('SameSite=Lax')
@@ -268,7 +268,7 @@ describe('desafio de 52 semanas', () => {
     )
       .bind(await sha256Hex(token), otherId, now + 60_000, now)
       .run()
-    const otherCookie = `guardei_session=${token}`
+    const otherCookie = `tijolinho_session=${token}`
 
     const list = await request('/api/challenges', { cookie: otherCookie })
     expect(list.status).toBe(200)
@@ -478,7 +478,7 @@ describe('desafio de caixinhas', () => {
     )
       .bind(await sha256Hex(token), otherId, now + 60_000, now)
       .run()
-    const otherCookie = `guardei_session=${token}`
+    const otherCookie = `tijolinho_session=${token}`
 
     expect((await request(`/api/challenges/${boxesId}`, { cookie: otherCookie })).status).toBe(404)
     expect(
@@ -563,7 +563,7 @@ describe('visão geral', () => {
     )
       .bind(await sha256Hex(token), otherId, now + 60_000, now)
       .run()
-    const other = await request('/api/overview', { cookie: `guardei_session=${token}` })
+    const other = await request('/api/overview', { cookie: `tijolinho_session=${token}` })
     expect(other.body.overview.challenges).toHaveLength(0)
     expect(other.body.overview.totalSavedCents).toBe(0)
     expect(other.body.overview.nextDeposit).toBeNull()
@@ -687,7 +687,7 @@ describe('depósito em lote (seleção múltipla)', () => {
       (
         await request(`/api/challenges/${boxesBatchId}/deposits/batch`, {
           method: 'POST',
-          cookie: `guardei_session=${token}`,
+          cookie: `tijolinho_session=${token}`,
           body: { depositIds: ids }
         })
       ).status
@@ -834,7 +834,7 @@ describe('desmarcar em lote (seleção múltipla nas depositadas)', () => {
       (
         await request(`/api/challenges/${boxesUndoId}/deposits/undo-batch`, {
           method: 'POST',
-          cookie: `guardei_session=${token}`,
+          cookie: `tijolinho_session=${token}`,
           body: { depositIds: ids }
         })
       ).status
@@ -877,7 +877,7 @@ describe('medalhas de economia (requisitos ocultos)', () => {
     )
       .bind(await sha256Hex(token), userId, now + 3_600_000, now)
       .run()
-    medalCookie = `guardei_session=${token}`
+    medalCookie = `tijolinho_session=${token}`
 
     const gallery = await request('/api/medals', { cookie: medalCookie })
     expect(gallery.status).toBe(200)
@@ -922,7 +922,7 @@ describe('medalhas de economia (requisitos ocultos)', () => {
     expect(deposited.status).toBe(200)
     const unlocked = deposited.body.unlockedMedals.map((m: any) => m.name)
     expect(unlocked).toContain('Primeiro depósito')
-    expect(unlocked).toContain('Cofrinho cheio')
+    expect(unlocked).toContain('Primeira parede')
 
     const gallery = await request('/api/medals', { cookie: medalCookie })
     const names = gallery.body.medals.earned.map((m: any) => m.name)

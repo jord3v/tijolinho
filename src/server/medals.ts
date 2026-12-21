@@ -1,4 +1,4 @@
-// Medalhas de economia do Guardei.
+// Medalhas de economia do Tijolinho.
 //
 // As 14 primeiras são as mesmas do Controle Financeiro Pessoal
 // (mesmos nomes, descrições e ícones); as demais expandem para os
@@ -243,9 +243,9 @@ const DEFINITIONS: Definition[] = [
   },
   {
     id: 'saved100',
-    name: 'Cofrinho cheio',
+    name: 'Primeira parede',
     description: 'Guardou R$ 100 no total',
-    icon: 'PiggyBank',
+    icon: 'BrickWall',
     earnedAt: savedAtLeast(10_000)
   },
   {
@@ -332,7 +332,7 @@ const DEFINITIONS: Definition[] = [
     icon: 'Trophy',
     earnedAt: (state) => state.completedChallengeDates[0] ?? null
   },
-  // --- Expansão do Guardei (dois tipos de desafio) ---
+  // --- Expansão do Tijolinho (dois tipos de desafio) ---
   {
     id: 'first-challenge',
     name: 'Primeiro passo',

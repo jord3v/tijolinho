@@ -46,12 +46,12 @@ function fmtWhen(ms: number): string {
 const stateText = computed(() => {
   switch (state.value) {
     case 'needs-home-screen':
-      return 'Para receber avisos no iPhone, o Guardei precisa estar na Tela de Início e aberto pelo ícone dele.'
+      return 'Para receber avisos no iPhone, o Tijolinho precisa estar na Tela de Início e aberto pelo ícone dele.'
     case 'unsupported':
-      return 'Este navegador não recebe notificações push. No iPhone, adicione o Guardei à Tela de Início e abra pelo ícone; no Android, use o Chrome atualizado.'
+      return 'Este navegador não recebe notificações push. No iPhone, adicione o Tijolinho à Tela de Início e abra pelo ícone; no Android, use o Chrome atualizado.'
     case 'denied':
       return isIos()
-        ? 'As notificações estão bloqueadas para este app. Para liberar, abra os Ajustes do iPhone, toque em Notificações, ache o Guardei e permita os avisos. Depois volte aqui.'
+        ? 'As notificações estão bloqueadas para este app. Para liberar, abra os Ajustes do iPhone, toque em Notificações, ache o Tijolinho e permita os avisos. Depois volte aqui.'
         : 'As notificações estão bloqueadas neste navegador. Libere nas configurações do site (cadeado na barra de endereço) e volte aqui.'
     case 'ready':
       return 'Ative para receber neste aparelho os avisos da central: medalha desbloqueada, desafio concluído, depósito vencendo ou atrasado e sequência em risco — mesmo com o app fechado.'
@@ -222,7 +222,7 @@ async function disable() {
             no Safari.
           </li>
           <li>Toque em <strong class="text-[var(--text)]">Adicionar à Tela de Início</strong>.</li>
-          <li>Abra o Guardei pelo ícone novo, entre na sua conta e volte aqui para ativar.</li>
+          <li>Abra o Tijolinho pelo ícone novo, entre na sua conta e volte aqui para ativar.</li>
         </ol>
 
         <div v-if="state === 'ready'" class="mt-3 flex flex-wrap gap-2">

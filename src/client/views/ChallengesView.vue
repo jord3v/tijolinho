@@ -14,7 +14,7 @@ import { DIFFICULTY_LABELS, type ChallengeType } from '../../shared/challenge'
 import Modal from '../components/Modal.vue'
 import ChallengeForm from '../components/ChallengeForm.vue'
 import ProgressBar from '../components/ProgressBar.vue'
-import { PiggyBank } from 'lucide-vue-next'
+import { BrickWall } from 'lucide-vue-next'
 
 const route = useRoute()
 const router = useRouter()
@@ -171,10 +171,10 @@ async function onDeleted() {
       >
         <span
           class="mx-auto flex h-16 w-16 items-center justify-center rounded-full"
-          style="background: var(--accent-soft); color: var(--accent)"
+          style="background: var(--brand-soft); color: var(--brand)"
           aria-hidden="true"
         >
-          <PiggyBank :size="34" :stroke-width="1.8" />
+          <BrickWall :size="34" :stroke-width="1.8" />
         </span>
         <p v-if="activeTab === 'weeks'" class="mx-auto mt-3 max-w-md text-sm text-[var(--dim)]">
           No desafio das <strong>52 semanas</strong>, você guarda um valor que cresce toda semana:

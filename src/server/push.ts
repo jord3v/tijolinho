@@ -112,7 +112,7 @@ export async function vapidSelfCheck(keys: VapidKeys): Promise<boolean> {
       false,
       ['verify']
     )
-    const data = new TextEncoder().encode('guardei-vapid-self-check')
+    const data = new TextEncoder().encode('tijolinho-vapid-self-check')
     const signature = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, signKey, data)
     return await crypto.subtle.verify(
       { name: 'ECDSA', hash: 'SHA-256' },
@@ -245,7 +245,7 @@ function payloadFor(items: NotificationRow[], badgeCount: number): PushPayload {
       title: item.title,
       body: shortBody(item.body),
       url: item.href,
-      tag: `guardei-notification-${item.id}`,
+      tag: `tijolinho-notification-${item.id}`,
       badgeCount
     }
   }
@@ -253,7 +253,7 @@ function payloadFor(items: NotificationRow[], badgeCount: number): PushPayload {
     title: `Você tem ${items.length} avisos novos`,
     body: shortBody(items.slice(0, 3).map((item) => item.title).join(' · ')),
     url: '/notificacoes',
-    tag: 'guardei-notifications-summary',
+    tag: 'tijolinho-notifications-summary',
     badgeCount
   }
 }

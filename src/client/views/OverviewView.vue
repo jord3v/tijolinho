@@ -1,11 +1,11 @@
 <script setup lang="ts">
-// Visão geral do Guardei, no padrão do Controle Financeiro Pessoal
+// Visão geral do Tijolinho, no padrão do Controle Financeiro Pessoal
 // (título+subtítulo, cartões brancos, azul): total guardado, meta,
 // próximo depósito, desafios ativos e depósitos recentes — tudo
 // calculado dos dados reais do usuário via /api/overview.
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { CalendarClock, ChevronRight, Flame, Lock, Medal, PiggyBank } from 'lucide-vue-next'
+import { CalendarClock, ChevronRight, Flame, Lock, Medal, BrickWall } from 'lucide-vue-next'
 import { api } from '../api'
 import { useAppStore } from '../stores/app'
 import { formatCents, formatDateBr, todayIso } from '../utils'
@@ -85,15 +85,15 @@ onMounted(async () => {
     >
       <span
         class="mx-auto flex h-16 w-16 items-center justify-center rounded-full"
-        style="background: var(--accent-soft); color: var(--accent)"
+        style="background: var(--brand-soft); color: var(--brand)"
         aria-hidden="true"
       >
-        <PiggyBank :size="34" :stroke-width="1.8" />
+        <BrickWall :size="34" :stroke-width="1.8" />
       </span>
       <p class="font-display mt-4 font-semibold text-[var(--text)]">Nenhum desafio ainda</p>
       <p class="mx-auto mt-1 max-w-md text-sm text-[var(--dim)]">
         Crie seu primeiro desafio — 52 semanas ou caixinhas — e acompanhe aqui quanto você já
-        guardou. O dinheiro fica no seu banco; o Guardei só registra e incentiva.
+        guardou. O dinheiro fica no seu banco; cada depósito é um tijolinho na sua reserva.
       </p>
       <RouterLink to="/desafios/novo" class="btn-primary-cfp mt-4">Criar meu primeiro desafio</RouterLink>
     </div>
@@ -193,7 +193,7 @@ onMounted(async () => {
       >
         <span
           class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
-          style="background: var(--accent-soft); color: var(--accent)"
+          style="background: var(--brand-soft); color: var(--brand)"
           aria-hidden="true"
         >
           <CalendarClock :size="20" />

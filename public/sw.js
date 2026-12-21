@@ -1,4 +1,4 @@
-// Service worker do Guardei.
+// Service worker do Tijolinho.
 //
 // Estratégia conservadora de propósito: este SW NÃO guarda cache de
 // HTML, JS, CSS nem API. Ele existe para receber push e abrir o app
@@ -21,12 +21,12 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : "" };
   }
-  const title = data.title || "Guardei";
+  const title = data.title || "Tijolinho";
   const options = {
     body: data.body || "Você tem um aviso novo.",
     icon: "/icons/icon-192.png",
     badge: "/icons/badge-96.png",
-    tag: data.tag || "guardei-notification",
+    tag: data.tag || "tijolinho-notification",
     data: { url: data.url || "/notificacoes" },
   };
   event.waitUntil(

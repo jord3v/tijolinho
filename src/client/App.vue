@@ -6,7 +6,7 @@
 // próprio e ficam fora deste layout.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { LayoutDashboard, Medal, PiggyBank } from 'lucide-vue-next'
+import { LayoutDashboard, Medal, BrickWall } from 'lucide-vue-next'
 import { useAppStore } from './stores/app'
 import Toasts from './components/Toasts.vue'
 import NotificationsBell from './components/NotificationsBell.vue'
@@ -19,7 +19,7 @@ const store = useAppStore()
 
 const TABS = [
   { id: 'home', label: 'Visão geral', icon: LayoutDashboard, to: '/' },
-  { id: 'challenges', label: 'Desafios', icon: PiggyBank, to: '/desafios' },
+  { id: 'challenges', label: 'Desafios', icon: BrickWall, to: '/desafios' },
   { id: 'medals', label: 'Medalhas', icon: Medal, to: '/medalhas' }
 ]
 
@@ -98,14 +98,14 @@ async function logout() {
         <RouterLink
           to="/"
           class="flex min-w-0 flex-1 items-center gap-2.5 font-bold text-[var(--text)] no-underline lg:flex-none"
-          aria-label="Guardei — Visão geral"
+          aria-label="Tijolinho — Visão geral"
         >
           <span
-            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--accent-soft)]"
+            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--brand-soft)]"
           >
-            <PiggyBank :size="19" class="text-[var(--accent)]" aria-hidden="true" />
+            <BrickWall :size="19" class="text-[var(--brand)]" aria-hidden="true" />
           </span>
-          <span class="min-w-0 text-sm leading-[1.15] whitespace-nowrap sm:text-base">Guardei</span>
+          <span class="min-w-0 text-sm leading-[1.15] whitespace-nowrap sm:text-base">Tijolinho</span>
         </RouterLink>
         <span class="hidden flex-1 lg:block" />
         <NotificationsBell />
@@ -120,7 +120,7 @@ async function logout() {
             @click="userMenuOpen = !userMenuOpen"
           >
             <span
-              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent)]"
+              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-xs font-bold text-[var(--accent)]"
             >
               {{ userInitials() }}
             </span>

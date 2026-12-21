@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Modal "Fazer depósito" igual ao do Controle Financeiro Pessoal,
-// sem a conta de origem (no Guardei não há contas: o dinheiro fica
+// sem a conta de origem (no Tijolinho não há contas: o dinheiro fica
 // no banco da pessoa e aqui só se registra). A data do depósito é
 // informada, como lá, e vai para a API como data de conclusão.
 // Com vários depósitos selecionados, o mesmo modal resume a seleção

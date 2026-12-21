@@ -4,7 +4,7 @@
 // instância é self-hosted e o primeiro usuário nasce no setup.
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Github, PiggyBank, ShieldCheck } from 'lucide-vue-next'
+import { Github, BrickWall, ShieldCheck } from 'lucide-vue-next'
 import { api, ApiError } from '../api'
 import { useAppStore } from '../stores/app'
 import { focusFirstInvalid, validEmail } from '../utils'
@@ -58,18 +58,18 @@ async function submit() {
       <section
         class="border-b border-[var(--border)] p-6 sm:p-10 lg:border-r lg:border-b-0"
         style="background: var(--bg)"
-        aria-label="Sobre o Guardei"
+        aria-label="Sobre o Tijolinho"
       >
         <span class="inline-flex items-center gap-2 text-xl font-bold text-slate-900">
-          <PiggyBank :size="28" class="text-[var(--accent)]" aria-hidden="true" />
-          Guardei
+          <BrickWall :size="28" class="text-[var(--brand)]" aria-hidden="true" />
+          Tijolinho
         </span>
         <h1 class="font-display mt-6 text-3xl leading-tight font-bold text-slate-900">
-          Guarde um pouco de cada vez, sem perder o ritmo.
+          Construa sua reserva, um tijolinho por vez.
         </h1>
         <p class="mt-3 max-w-md leading-relaxed text-[var(--dim)]">
           Desafios de 52 semanas e caixinhas com as notas reais do real. O dinheiro fica no seu
-          banco; aqui você registra cada depósito e acompanha o progresso.
+          banco; aqui cada depósito vira um tijolinho na sua reserva.
         </p>
         <ul class="mt-6 space-y-2.5 text-sm text-[var(--dim)]">
           <li class="flex items-center gap-2">
@@ -83,7 +83,7 @@ async function submit() {
         </ul>
         <p class="mt-8 text-sm">
           <a
-            href="https://github.com/jord3v/guardei"
+            href="https://github.com/jord3v/tijolinho"
             target="_blank"
             rel="noopener"
             class="inline-flex items-center gap-1.5 font-semibold text-slate-600 no-underline hover:text-slate-900"

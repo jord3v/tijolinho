@@ -10,7 +10,7 @@
     "vue-router": "^5.7.6",
     "zod": "^4.6.7"
   },
-  "description": "Guardei — desafios de guardar dinheiro (52 semanas e caixinhas) em instância própria, self-hosted na Cloudflare.",
+  "description": "Tijolinho — construa sua reserva um depósito por vez, com desafios de 52 semanas e caixinhas em instância própria, self-hosted na Cloudflare.",
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.0",
     "@cloudflare/workers-types": "^5.20261217.1",
@@ -27,7 +27,7 @@
     "node": ">=20"
   },
   "license": "MIT",
-  "name": "guardei",
+  "name": "tijolinho",
   "private": true,
   "scripts": {
     "build": "node scripts/generate-icons.mjs && vite build",
@@ -41,5 +41,5 @@
     "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy"
   },
   "type": "module",
-  "version": "1.0.0"
+  "version": "1.1.0"
 }

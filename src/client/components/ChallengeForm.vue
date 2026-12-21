@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Formulário de desafio igual ao do Controle Financeiro Pessoal (modal,
 // seletor de tipo ao criar, 52 semanas e caixinhas, trava depois do
-// primeiro depósito, excluir dentro do editar). Adaptações do Guardei:
+// primeiro depósito, excluir dentro do editar). Adaptações do Tijolinho:
 // sem conta do desafio (não há contas aqui), máscara de R$ e erro
 // embaixo do campo, como no restante do app.
 import { computed, reactive, ref } from 'vue'
@@ -355,7 +355,7 @@ async function remove() {
     </template>
 
     <p v-if="!editing" class="text-xs text-[var(--dim)]">
-      O dinheiro fica guardado no seu banco — o Guardei só registra cada depósito e incentiva
+      O dinheiro fica guardado no seu banco — o Tijolinho só registra cada depósito e incentiva
       você a continuar. Guardar não é despesa: o valor continua seu, só fica separado.
     </p>
 

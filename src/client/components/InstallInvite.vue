@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Convite discreto para salvar o Guardei na tela inicial do celular.
+// Convite discreto para salvar o Tijolinho na tela inicial do celular.
 // Android/Chrome: prompt nativo real (beforeinstallprompt). iOS
 // Safari: instruções curtas (Compartilhar → Adicionar à Tela de
 // Início). "Agora não" adia por 7 dias; nunca aparece instalado,
@@ -7,7 +7,7 @@
 // barra de seleção (some enquanto ela está ativa).
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { BellRing, PiggyBank, Share, X } from 'lucide-vue-next'
+import { BellRing, BrickWall, Share, X } from 'lucide-vue-next'
 import {
   installPromptAvailable,
   isIos,
@@ -20,7 +20,7 @@ import {
 } from '../lib/pwa'
 import { notificationPermission, pushSupport } from '../lib/push'
 
-const DISMISS_KEY = 'guardei-install-invite-dismissed-at'
+const DISMISS_KEY = 'tijolinho-install-invite-dismissed-at'
 const DISMISS_DAYS = 7
 
 const route = useRoute()
@@ -131,18 +131,18 @@ onBeforeUnmount(() => {
     v-if="show"
     class="install-invite fixed right-3 left-3 z-30 mx-auto max-w-[72rem] rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3 shadow-lg sm:right-4 sm:left-4"
     role="dialog"
-    aria-label="Salvar o Guardei na tela inicial"
+    aria-label="Salvar o Tijolinho na tela inicial"
   >
     <div class="flex items-start gap-3">
       <span
         class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent-soft)] text-[var(--accent)]"
       >
         <BellRing v-if="mode === 'installed'" :size="20" aria-hidden="true" />
-        <PiggyBank v-else :size="20" aria-hidden="true" />
+        <BrickWall v-else :size="20" aria-hidden="true" />
       </span>
       <div class="min-w-0 flex-1">
         <template v-if="mode === 'installed'">
-          <p class="text-sm font-semibold text-[var(--text)]">Guardei salvo na tela inicial</p>
+          <p class="text-sm font-semibold text-[var(--text)]">Tijolinho salvo na tela inicial</p>
           <p class="mt-0.5 text-sm text-[var(--dim)]">
             Ative as notificações para receber medalhas e depósitos vencendo neste aparelho.
           </p>
@@ -154,20 +154,20 @@ onBeforeUnmount(() => {
           </div>
         </template>
         <template v-else-if="mode === 'android'">
-          <p class="text-sm font-semibold text-[var(--text)]">Salve o Guardei na tela inicial</p>
+          <p class="text-sm font-semibold text-[var(--text)]">Salve o Tijolinho na tela inicial</p>
           <p class="mt-0.5 text-sm text-[var(--dim)]">
             Abre como aplicativo, em tela cheia, e pode avisar no celular quando um depósito
             estiver vencendo.
           </p>
           <div class="mt-2 flex flex-wrap gap-2">
             <button type="button" class="btn-primary-cfp" :disabled="busy" @click="install">
-              {{ busy ? 'Instalando…' : 'Instalar o Guardei' }}
+              {{ busy ? 'Instalando…' : 'Instalar o Tijolinho' }}
             </button>
             <button type="button" class="btn-ghost-outline" @click="dismiss">Agora não</button>
           </div>
         </template>
         <template v-else>
-          <p class="text-sm font-semibold text-[var(--text)]">Salve o Guardei na Tela de Início</p>
+          <p class="text-sm font-semibold text-[var(--text)]">Salve o Tijolinho na Tela de Início</p>
           <p class="mt-0.5 text-sm text-[var(--dim)]">
             Toque em
             <strong class="text-[var(--text)]"

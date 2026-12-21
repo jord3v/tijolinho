@@ -72,7 +72,7 @@ type ChallengeRow = typeof challenges.$inferSelect
 type DepositRow = typeof challengeDeposits.$inferSelect
 type AppContext = Context<{ Bindings: Env; Variables: { user: UserRow } }>
 
-const SESSION_COOKIE = 'guardei_session'
+const SESSION_COOKIE = 'tijolinho_session'
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const LOGIN_WINDOW_MS = 15 * 60 * 1000
 // Bloqueio temporário: muitas falhas do mesmo e-mail+IP, ou falhas demais
@@ -805,9 +805,9 @@ export function createApp() {
     }
     const result = await sendToSubscription(c.env, keys, sub, {
       title: 'Notificações ativadas',
-      body: 'É assim que os avisos do Guardei vão chegar neste aparelho.',
+      body: 'É assim que os avisos do Tijolinho vão chegar neste aparelho.',
       url: '/notificacoes',
-      tag: 'guardei-push-test',
+      tag: 'tijolinho-push-test',
       badgeCount: 0
     })
     if (result.outcome === 'dead') {

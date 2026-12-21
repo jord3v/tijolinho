@@ -122,7 +122,7 @@ export async function enablePush(): Promise<string> {
     throw new Error(
       permission === 'denied'
         ? isIos()
-          ? 'Permissão negada. Para liberar, abra os Ajustes do iPhone, toque em Notificações, ache o Guardei e permita os avisos.'
+          ? 'Permissão negada. Para liberar, abra os Ajustes do iPhone, toque em Notificações, ache o Tijolinho e permita os avisos.'
           : 'Permissão negada. Libere as notificações nas configurações do site e tente de novo.'
         : 'Permissão não concedida. Toque em Ativar e aceite o aviso do aparelho.'
     )

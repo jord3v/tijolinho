@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "guardei",
+  "name": "tijolinho",
   "main": "src/server/index.ts",
   // URL pública workers.dev habilitada já no deploy: sem isto, o fluxo
   // do botão Deploy to Cloudflare pode deixar a URL de production
@@ -23,7 +23,7 @@
     "run_worker_first": ["/*"]
   },
   "vars": {
-    "APP_NAME": "Guardei"
+    "APP_NAME": "Tijolinho"
   },
   // O database_id abaixo é um placeholder: o botão "Deploy to
   // Cloudflare" provisiona o D1 da instância de quem hospeda e
@@ -33,7 +33,7 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "guardei",
+      "database_name": "tijolinho",
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }

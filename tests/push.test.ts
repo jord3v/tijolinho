@@ -54,7 +54,7 @@ async function makeUser(email: string): Promise<{ id: string; cookie: string }> 
   )
     .bind(await sha256Hex(token), id, now + 3_600_000, now)
     .run()
-  return { id, cookie: `guardei_session=${token}` }
+  return { id, cookie: `tijolinho_session=${token}` }
 }
 
 function base64Url(bytes: Uint8Array): string {
@@ -161,8 +161,8 @@ async function insertNotification(userId: string, type: string, title: string): 
 describe('PWA e configuração de deploy', () => {
   it('manifest instalável, SW sem cache e workers_dev + cron no wrangler', () => {
     const manifest = JSON.parse(manifestText as string)
-    expect(manifest.name).toBe('Guardei')
-    expect(manifest.short_name).toBe('Guardei')
+    expect(manifest.name).toBe('Tijolinho')
+    expect(manifest.short_name).toBe('Tijolinho')
     expect(manifest.start_url).toBe('/')
     expect(manifest.display).toBe('standalone')
     const sizes = manifest.icons.map((icon: any) => `${icon.sizes}:${icon.purpose}`)
@@ -191,7 +191,7 @@ describe('PWA e configuração de deploy', () => {
     expect(
       endpointAllowed({ PUSH_ALLOW_INSECURE_ENDPOINTS: '1' }, 'http://127.0.0.1:9999/abc')
     ).toBe(true)
-    const topic = await pushTopic('guardei-push-test')
+    const topic = await pushTopic('tijolinho-push-test')
     expect(topic).toMatch(/^[A-Za-z0-9_-]{22}$/)
   })
 })

@@ -52,7 +52,7 @@ async function makeUser(email: string): Promise<string> {
   )
     .bind(await sha256Hex(token), userId, now + 3_600_000, now)
     .run()
-  return `guardei_session=${token}`
+  return `tijolinho_session=${token}`
 }
 
 describe('central de notificações', () => {
